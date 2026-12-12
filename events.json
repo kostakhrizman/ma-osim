@@ -32,22 +32,6 @@
       "lat": 31.8107,
       "lng": 35.1069,
       "added": "2026-12-12"
-    },
-    {
-      "id": "cafe-yehoshua-jerusalem",
-      "kind": "place",
-      "category": "food",
-      "title": "Cafe Yehoshua",
-      "title_he": "קפה יהושע",
-      "time": "Sun-Thu 08:00–00:00, Fri 08:00–15:00, Sat 18:30–00:00",
-      "venue": "Derech Azza 17",
-      "city": "Jerusalem",
-      "phone": "02-5632898",
-      "url": "https://www.cafeyehoshua.com",
-      "description": "A beloved neighborhood cafe-bistro in Rehavia offering Israeli and American classics. It serves everything from hearty breakfasts and lunch deals to lively nighttime drinks and bar bites.",
-      "lat": 31.772947,
-      "lng": 35.214845,
-      "added": "2026-12-12"
     }
   ]
 }
