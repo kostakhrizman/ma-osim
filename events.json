@@ -32,6 +32,21 @@
       "lat": 31.8107,
       "lng": 35.1069,
       "added": "2026-12-12"
+    },
+    {
+      "id": "chinese-bao-buns-tel-aviv",
+      "kind": "place",
+      "category": "food",
+      "title": "Chinese Bao Buns",
+      "title_he": "דים סאם נווה שאנן (באו באנס)",
+      "time": "Sun-Thu 11:30–21:00, Fri 10:00–21:00, Sat 07:00–21:00",
+      "venue": "Chinese Bao Buns",
+      "city": "Tel Aviv-Yafo",
+      "phone": "054-2201586",
+      "description": "Authentic, no-frills Chinese eatery tucked away in the Neve Sha'anan pedestrian mall, celebrated for classic handmade steamed bao buns, dumplings, and traditional homestyle dishes.",
+      "lat": 32.058316,
+      "lng": 34.780101,
+      "added": "2026-12-12"
     }
   ]
 }
