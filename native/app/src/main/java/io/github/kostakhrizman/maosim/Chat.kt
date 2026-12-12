@@ -36,17 +36,21 @@ class ChatApi(private val key: () -> String, private val issueGet: () -> Int, pr
         h.setRequestProperty("Accept", accept)
         h.setRequestProperty("Authorization", "Bearer " + key())
         h.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+        h.setRequestProperty("User-Agent", "whats-next-app")
         if (body != null) {
             h.doOutput = true; h.setRequestProperty("Content-Type", "application/json")
             h.outputStream.use { it.write(body.toByteArray()) }
         }
         try {
             val code = h.responseCode
-            if (code !in 200..299) throw GitHubError(when (code) {
-                401 -> "The GitHub key is not valid. Check it in Settings."
-                403, 404 -> "The GitHub key has no access to ma-osim issues. Check its permissions in Settings."
-                else -> "GitHub error $code"
-            })
+            if (code !in 200..299) {
+                val why = runCatching { json.parseToJsonElement(h.errorStream.bufferedReader().readText()).jsonObject["message"]?.jsonPrimitive?.content }.getOrNull() ?: ""
+                throw GitHubError(when (code) {
+                    401 -> "The GitHub key is not valid (maybe expired). Paste it again in Settings."
+                    403, 404 -> "GitHub refused ($code: $why). The key needs ma-osim with Issues: Read and write."
+                    else -> "GitHub error $code $why"
+                })
+            }
             return h.inputStream.bufferedReader().readText()
         } catch (e: java.io.IOException) {
             throw GitHubError("No connection. Try again in a moment.")
