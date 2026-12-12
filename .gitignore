@@ -10,3 +10,9 @@ android/app/build/
 .inbox-state.json.comments
 .inbox.lock
 inbox.log
+
+native/build/
+native/.gradle/
+native/app/build/
+native/.kotlin/
+native/local.properties

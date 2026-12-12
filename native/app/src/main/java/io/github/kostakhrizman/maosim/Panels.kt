@@ -1,0 +1,333 @@
+package io.github.kostakhrizman.maosim
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+// ---------------------------------------------------------------- event card
+
+@Composable
+fun DetailCard(e: Event) {
+    val ctx = LocalContext.current
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconDot(e.cat, 32.dp); Spacer(Modifier.width(10.dp))
+            Text(CATEGORIES.getValue(e.cat).label, color = Ui.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Text(e.title, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.padding(top = 10.dp))
+        e.titleHe?.let { Text(it, fontSize = 15.sp, color = Ui.muted, style = TextStyle(textDirection = TextDirection.Rtl), modifier = Modifier.fillMaxWidth()) }
+        Spacer(Modifier.height(10.dp))
+        val whenLine = (if (e.isPlace) (e.`when` ?: "Ongoing") else whenText(e)) + (e.time?.let { " · $it" } ?: e.startTime?.let { " · $it" } ?: "")
+        InfoRow("When", whenLine)
+        listOfNotNull(e.venue, e.city).joinToString(", ").takeIf { it.isNotBlank() }?.let { InfoRow("Where", it) }
+        e.price?.let { InfoRow("Price", it) }
+        e.phone?.let { p -> InfoRow("Phone", p, link = true) { call(ctx, p) } }
+        e.description?.let { Text(it, fontSize = 14.sp, color = Ui.ink, lineHeight = 20.sp, modifier = Modifier.padding(top = 10.dp)) }
+        Spacer(Modifier.height(16.dp))
+        if (e.lat != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ActionButton("Waze", Modifier.weight(1f)) { waze(ctx, e) }
+            ActionButton("Google Maps", Modifier.weight(1f)) { googleMaps(ctx, e) }
+        }
+        if (e.start != null) ActionButton("Add to Google Calendar", Modifier.fillMaxWidth().padding(top = 10.dp), primary = true, icon = Icons.Outlined.CalendarMonth) { addToCalendar(ctx, e) }
+        e.url?.let { u ->
+            Text("Open original page ↗", color = Ui.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                modifier = Modifier.padding(top = 14.dp, bottom = 10.dp).clip(RoundedCornerShape(6.dp)).clickable { openUrl(ctx, u) }.padding(4.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String, link: Boolean = false, onClick: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+        Text(label, color = Ui.muted, fontSize = 14.sp, modifier = Modifier.width(64.dp))
+        Text(value, color = if (link) Ui.accent else Ui.ink, fontSize = 14.sp, modifier = Modifier.weight(1f).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier))
+    }
+}
+
+// ---------------------------------------------------------------- settings
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsPanel(st: AppState, onRefresh: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var upd by remember { mutableStateOf("Checking…") }
+    var newer by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf<Float?>(null) }
+    var keyIn by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        val p = Updater.published(ctx)
+        newer = p != null && p.built > Updater.built
+        upd = when { p == null -> "Couldn't check"; newer -> "A new version is ready"; else -> "You have the latest version" }
+    }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+        Text("Settings", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.padding(vertical = 8.dp))
+
+        Row1(Icons.Outlined.SystemUpdate, "Update to the latest version", progress?.let { "Downloading ${(it * 100).toInt()}%" } ?: upd) {
+            if (!newer || progress != null) return@Row1
+            if (!Updater.mayInstall(ctx)) { toast(ctx, "Allow installs from What's Next, then tap Update again"); return@Row1 }
+            scope.launch {
+                progress = 0f
+                runCatching { Updater.download(ctx) { progress = it } }
+                    .onSuccess { progress = null; Updater.install(ctx, it) }
+                    .onFailure { progress = null; upd = "Download failed, try again" }
+            }
+        }
+        progress?.let { LinearProgressIndicator(progress = { it }, Modifier.fillMaxWidth().padding(bottom = 6.dp), color = Ui.accent) }
+        Row1(Icons.Outlined.Refresh, "Refresh events", "${st.events.size} on the map", onRefresh)
+
+        Section("Map style")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MAP_STYLES.forEach { (k, p) ->
+                Chip(p.label, st.style == k, swatch = hex(p.land), swatch2 = hex(p.mw)) { st.style = k; st.save() }
+            }
+        }
+        Section("Pin color")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PIN_COLORS.forEach { (k, v) -> Chip(v.first, st.pin == k, swatch = Color(v.second)) { st.pin = k; st.save() } }
+        }
+
+        Section("Show")
+        Toggle("Ongoing places", "Restaurants and spots with no date", st.places) { st.places = it; st.save() }
+        Toggle("Past events", "Events that are already over", st.past) { st.past = it; st.save() }
+        Toggle("Start map at my location", "Uses the phone's approximate location", st.locate) { st.locate = it; st.save() }
+
+        Section("GitHub key")
+        Text(if (st.key.isBlank()) "Needed for the + chat. It stays on this phone." else "Saved on this phone. Paste a new one to replace it.",
+            color = Ui.muted, fontSize = 13.sp)
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).height(44.dp).background(Ui.field, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+                if (keyIn.isEmpty()) Text(if (st.key.isBlank()) "github_pat_…" else "••••••••", color = Ui.muted, fontSize = 14.sp)
+                BasicTextField(keyIn, { keyIn = it.trim() }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    textStyle = TextStyle(fontSize = 14.sp, color = Ui.ink), modifier = Modifier.fillMaxWidth())
+            }
+            Spacer(Modifier.width(8.dp))
+            ActionButton("Save", primary = true) {
+                if (keyIn.isNotBlank()) { st.key = keyIn; st.prefs.key = keyIn; st.prefs.issue = 0; keyIn = ""; toast(ctx, "Key saved") }
+            }
+        }
+
+        Section("Family")
+        Row1(Icons.Outlined.Share, "Share the app", "Send the install link to your wife") { shareApp(ctx) }
+        if (st.key.isNotBlank()) Row1(Icons.Outlined.ContentCopy, "Copy the key", "She pastes it in her Settings to add events too") {
+            copyText(ctx, "GitHub key", st.key); toast(ctx, "Key copied")
+        }
+
+        val built = if (BuildConfig.BUILT > 0) DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)
+            .format(java.time.Instant.ofEpochMilli(BuildConfig.BUILT).atZone(ZoneId.systemDefault())) else "dev"
+        Text("What’s Next ${BuildConfig.VERSION_NAME} · built $built", color = Ui.muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 20.dp))
+    }
+}
+
+@Composable
+private fun Section(t: String) = Text(t, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ui.muted, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+
+@Composable
+private fun Row1(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).background(Ui.accentSoft, CircleShape), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Ui.accent, modifier = Modifier.size(20.dp)) }
+        Spacer(Modifier.width(12.dp))
+        Column { Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ui.ink); Text(sub, fontSize = 13.sp, color = Ui.muted) }
+    }
+}
+
+@Composable
+private fun Toggle(title: String, sub: String, on: Boolean, set: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { set(!on) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(title, fontSize = 15.sp, color = Ui.ink); Text(sub, fontSize = 12.sp, color = Ui.muted) }
+        Switch(on, set, colors = SwitchDefaults.colors(checkedTrackColor = Ui.accent))
+    }
+}
+
+@Composable
+private fun Chip(label: String, on: Boolean, swatch: Color, swatch2: Color? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color.White)
+            .border(if (on) 2.dp else 1.dp, if (on) Ui.accent else Ui.line, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(18.dp).background(swatch, CircleShape).border(1.dp, Ui.line, CircleShape), contentAlignment = Alignment.Center) {
+            swatch2?.let { Box(Modifier.size(width = 12.dp, height = 3.dp).background(it, CircleShape)) }
+        }
+        Spacer(Modifier.width(8.dp)); Text(label, fontSize = 14.sp, color = Ui.ink)
+    }
+}
+
+// ---------------------------------------------------------------- AI chat
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ChatPanel(st: AppState, onShow: (Event) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val api = remember { ChatApi({ st.key }, { st.prefs.issue }, { st.prefs.issue = it }) }
+    var comments by remember { mutableStateOf<List<Comment>>(emptyList()) }
+    var replies by remember { mutableStateOf<List<ChatReply>>(emptyList()) }
+    var pending by remember { mutableStateOf<List<String>>(emptyList()) }
+    var error by remember { mutableStateOf("") }
+    val list = rememberLazyListState()
+
+    suspend fun reload() {
+        if (st.key.isBlank()) return
+        runCatching { api.load() }.onSuccess { (c, r) -> comments = c; replies = r; error = "" }.onFailure { error = it.message ?: "Error" }
+    }
+    LaunchedEffect(st.key) { while (true) { reload(); delay(15000) } }
+
+    fun send(text: String) {
+        val t = text.trim(); if (t.isEmpty() || st.key.isBlank()) return
+        pending = pending + t
+        scope.launch {
+            runCatching { api.send(t) }.onFailure { error = it.message ?: "Error" }
+            pending = pending - t
+            reload()
+        }
+    }
+
+    Column(Modifier.fillMaxWidth()) {
+        Text("Add with AI", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
+        if (st.key.isBlank()) {
+            Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Hello(); Text("To start, add your GitHub key once in Settings.", color = Ui.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
+                ActionButton("Open Settings", primary = true) { st.panel = "settings" }
+            }
+            return@Column
+        }
+        val byTo = replies.groupBy { it.to }
+        val waiting = pending.isNotEmpty() || comments.any { byTo[it.id].isNullOrEmpty() }
+        val count = comments.size + pending.size
+        LaunchedEffect(count, replies.size) { if (count > 0) list.animateScrollToItem(Int.MAX_VALUE.coerceAtMost(count * 3 + 2)) }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (comments.isEmpty() && pending.isEmpty()) item { Hello() }
+            var lastDay = ""
+            comments.forEach { c ->
+                val local = c.at.atZone(ZoneId.systemDefault())
+                val day = local.toLocalDate().toString()
+                if (day != lastDay) { lastDay = day; item { Stamp(local.format(DateTimeFormatter.ofPattern("EEE HH:mm", Locale.ENGLISH))) } }
+                item(key = "c${c.id}") { Bubble(c.body, me = true) }
+                byTo[c.id].orEmpty().forEach { r -> item { BotReply(r, onShow = onShow, onSay = ::send) } }
+            }
+            pending.forEach { p -> item { Bubble(p, me = true, faded = true) } }
+            item {
+                if (error.isNotEmpty()) Text(error, color = Color(0xFFB0600D), fontSize = 13.sp, modifier = Modifier.padding(6.dp))
+                else if (waiting) Text("Claude will reply in a few minutes (the home computer must be on)", color = Ui.muted, fontSize = 13.sp, modifier = Modifier.padding(6.dp))
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom) {
+            Box(Modifier.weight(1f).heightIn(min = 46.dp).background(Ui.field, RoundedCornerShape(23.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                if (st.draft.isEmpty()) Text("A link, or tell me about an event…", color = Ui.muted, fontSize = 15.sp)
+                BasicTextField(st.draft, { st.draft = it }, maxLines = 5, textStyle = TextStyle(fontSize = 15.sp, color = Ui.ink), modifier = Modifier.fillMaxWidth())
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(46.dp).background(Ui.accent, CircleShape).clip(CircleShape).clickable { val t = st.draft; st.draft = ""; send(t) }, contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Hello() = Text(
+    "Send a link, a link with a few words, or just text, like \"Jazz in Modi'in Thursday 8pm, free\". Claude reads it and puts it on the map.",
+    color = Ui.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(12.dp),
+)
+
+@Composable
+private fun Stamp(t: String) = Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text(t, color = Ui.muted, fontSize = 12.sp) }
+
+@Composable
+private fun Bubble(text: String, me: Boolean, faded: Boolean = false) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = if (me) Alignment.CenterEnd else Alignment.CenterStart) {
+        Text(text, color = if (me) Color.White else Ui.ink, fontSize = 15.sp,
+            modifier = Modifier.widthIn(max = 300.dp)
+                .background(if (me) Ui.accent.copy(alpha = if (faded) .55f else 1f) else Ui.field, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 10.dp))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BotReply(r: ChatReply, onShow: (Event) -> Unit, onSay: (String) -> Unit) {
+    val ctx = LocalContext.current
+    Column(Modifier.fillMaxWidth(0.9f).background(Ui.field, RoundedCornerShape(18.dp)).padding(12.dp)) {
+        if (r.text.isNotBlank()) Text(r.text, color = Ui.ink, fontSize = 15.sp, lineHeight = 21.sp)
+        r.cards.forEach { c ->
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp).background(Color.White, RoundedCornerShape(12.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconDot(c.cat, 30.dp); Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(c.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Ui.ink)
+                    Text(listOfNotNull(CATEGORIES.getValue(c.cat).label, c.city, c.`when`).joinToString(" · "), fontSize = 12.sp, color = Ui.muted)
+                }
+            }
+        }
+        val hasButtons = r.cards.any { it.lat != null || it.start != null } || r.options.isNotEmpty()
+        if (hasButtons) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            r.cards.filter { it.lat != null }.forEach { c -> SmallBtn("Show on map") { onShow(c) } }
+            r.cards.filter { it.start != null }.forEach { c -> SmallBtn("Add to Google Calendar") { addToCalendar(ctx, c) } }
+            r.options.forEach { o -> SmallBtn(o, primary = true) { onSay(o) } }
+        }
+    }
+}
+
+@Composable
+private fun SmallBtn(t: String, primary: Boolean = false, onClick: () -> Unit) {
+    Text(t, color = if (primary) Color.White else Ui.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (primary) Ui.accent else Color.White)
+            .border(1.dp, if (primary) Ui.accent else Ui.line, RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp))
+}

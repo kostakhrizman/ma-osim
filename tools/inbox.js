@@ -121,8 +121,9 @@ async function main() {
     fs.writeFileSync(chatFile, JSON.stringify(chatData, null, 2) + "\n");
     saveState();
 
-    git("add", "events.js", "chat.json");
-    if (git("status", "--porcelain", "events.js", "chat.json").trim()) {
+    try { execFileSync(process.execPath, [path.join(__dirname, "export-json.js")], { cwd: ROOT, stdio: "ignore" }); } catch (e) { log("export-json failed"); }
+    git("add", "events.js", "events.json", "chat.json");
+    if (git("status", "--porcelain", "events.js", "events.json", "chat.json").trim()) {
       git("-c", "user.name=kostakhrizman", "-c", "user.email=kostakhrizman@users.noreply.github.com", "commit", "-q", "-m", "AI inbox: " + todo.length + " message(s)");
       for (let i = 0; i < 4; i++) {
         try { git("push", "-q"); log("pushed"); break; }
