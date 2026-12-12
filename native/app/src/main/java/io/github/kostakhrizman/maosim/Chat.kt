@@ -125,8 +125,7 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
             429 -> "Gemini says the free limit is used up for every model this key can use. ${errMessage(r.body).take(200)}"
             400, 401, 403 -> "Gemini refused the key (${errMessage(r.body)}). Check it in Settings."
             else -> "Gemini error ${r.code} ${errMessage(r.body)}"
-        } + "
-(tried: " + tried.joinToString("; ") + ")")
+        } + "\n(tried: " + tried.joinToString("; ") + ")")
     }
 
     private fun parse(text: String): GeminiAnswer? {
