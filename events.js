@@ -64,15 +64,16 @@ window.EVENTS = [
     "category": "lecture",
     "title": "Asia HaKetana – Dumpling Workshops",
     "title_he": "אסיה הקטנה - סדנאות כיסונים",
-    "time": "By reservation",
+    "time": "Usually Tue 17:00–20:00, some Thu & Fri — see the calendar on the site",
     "venue": "Mikve Israel 32",
     "city": "Holon",
     "price": "315",
-    "url": "https://kolsadna.co.il/product/dim-sum-gyoza-workshop-roni-rivlin/",
+    "url": "https://asiahaktana.co.il/",
     "description": "Hands-on culinary workshops teaching the craft of Asian dumplings, dim sum, and gyoza led by pastry chef Roni Rivlin and Tal Philo. Hosted in an intimate home kitchen setting with step-by-step dough rolling, folding styles, and cooking methods.",
     "lat": 32.02766,
     "lng": 34.7807,
-    "added": "2026-12-12"
+    "added": "2026-12-12",
+    "phone": "058-5880047"
   },
   {
     "id": "mount-carmila",

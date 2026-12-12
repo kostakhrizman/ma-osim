@@ -80,7 +80,8 @@ For every event or place:
 - category is one of: ${CATEGORIES.keys.joinToString(", ")}.
   A workshop, class or course (סדנה, חוג, קורס) is "lecture" even when it is about food, art or music. "food" is only for restaurants, cafes, bars and food markets.
   A workshop with dates you can book is kind "event" with those dates; only use kind "place" for it when no dates are published.
-- title in English, title_he the Hebrew name when there is one. description: 1-3 short sentences. Add price, phone, url (the original link) when known.
+- title in English, title_he the Hebrew name when there is one. description: 1-3 short sentences. Add price and phone when known.
+- url: the page where people book or reserve: the venue's own website, or its ticket / booking page. Make sure it really opens (not "page not found"). If the user's link is broken or is a listing site, search for the venue's own site and use that.
 - id: a short unique slug in English, e.g. "jazz-modiin-2026-12-18".
 If the same event is already in the list below, re-use its id (that updates it). If the user asks to remove something, put its id in "remove".
 If the date or the place is unclear, add nothing: ask a short question in "reply" and give 2-4 short answer choices in "options".
@@ -93,7 +94,7 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
 """.trim()
 
     /** One turn: the conversation so far (last messages) + the new text -> the answer. */
-    suspend fun ask(key: String, history: List<ChatMsg>, events: List<Event>): Triple<String, List<Event>, Pair<List<String>, List<String>>> = withContext(Dispatchers.IO) {
+    suspend fun ask(key: String, history: List<ChatMsg>, events: List<Event>, fixing: Boolean = false): Triple<String, List<Event>, Pair<List<String>, List<String>>> = withContext(Dispatchers.IO) {
         fun body(search: Boolean) = buildJsonObject {
             putJsonObject("systemInstruction") { putJsonArray("parts") { add(buildJsonObject { put("text", system(events)) }) } }
             putJsonArray("contents") {
@@ -134,7 +135,15 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
                 .map { it.copy(category = if (it.category in CATEGORIES) it.category else "other", `when` = null, added = today().toString()) }
             val lost = located.size - clean.size
             val reply = a.reply + if (lost > 0) "\n($lost couldn't be placed on the map — tell me the address and I'll add it.)" else ""
-            return@withContext Triple(reply, clean, a.remove to a.options)
+            // dead links: ask once more for the venue's own booking site; if still dead, leave the link out
+            val dead = clean.mapNotNull { it.url }.filter { !opens(it) }
+            if (dead.isNotEmpty() && !fixing) {
+                val again = history + ChatMsg(false, text) + ChatMsg(true, "These links don't open (page not found): " + dead.joinToString(" ") +
+                    ". Search the web for the official site where people book or reserve (the venue's own website or its ticket page) and answer again with the full JSON, same events.")
+                return@withContext ask(key, again, events, fixing = true)
+            }
+            val final = clean.map { if (it.url != null && it.url in dead) it.copy(url = null) else it }
+            return@withContext Triple(reply, final, a.remove to a.options)
         }
         val r = last!!
         throw AiError(when (r.code) {
@@ -143,6 +152,14 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
             else -> "Gemini error ${r.code} ${errMessage(r.body)}"
         } + "\n(tried: " + tried.joinToString("; ") + ")")
     }
+
+    /** does the link open? (404 / 410 / no such site = no; a site that blocks robots counts as yes) */
+    private fun opens(url: String): Boolean = runCatching {
+        val h = URL(url).openConnection() as HttpURLConnection
+        h.instanceFollowRedirects = true; h.connectTimeout = 8000; h.readTimeout = 8000
+        h.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) whats-next-app")
+        try { h.responseCode !in listOf(404, 410) } finally { h.disconnect() }
+    }.getOrDefault(false)
 
     private fun geocode(e: Event): Event {
         val tries = listOfNotNull(listOfNotNull(e.venue, e.city).joinToString(", ").takeIf { e.venue != null }, e.city).distinct()
