@@ -48,6 +48,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.LocationSearching
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
@@ -57,6 +59,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,6 +106,8 @@ class AppState(val prefs: Prefs, initialEvents: List<Event>) {
     var panel by mutableStateOf<String?>(null)   // "detail" | "settings" | "chat" | "menu"
     var detail by mutableStateOf<Event?>(null)
     var draft by mutableStateOf("")
+    /** where the phone is (lat to lng), when location is allowed */
+    var me by mutableStateOf<Pair<Double, Double>?>(null)
     /** height of the results panel in dp (the user drags it: small / middle / tall) */
     var resultsH by mutableStateOf(RESULTS_MID)
 
@@ -155,14 +160,28 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
 
     LaunchedEffect(Unit) { EventsRepo.fetch(ctx)?.let { st.events = it } }
 
-    val locPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) lastLocation(ctx)?.let { (la, ln) -> control.flyTo(la, ln, 11.0) }
+    // my location: a blue dot on the map, and the button that brings the map to it
+    var granted by remember { mutableStateOf(hasLocation(ctx)) }
+    var flyWhenFound by remember { mutableStateOf(st.locate) }
+    val locPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        granted = r.values.any { it }
+        if (!granted) toast(ctx, "Location is off for What's Next")
     }
-    LaunchedEffect(st.locate) {
-        if (!st.locate) return@LaunchedEffect
-        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
-            lastLocation(ctx)?.let { (la, ln) -> control.flyTo(la, ln, 11.0) }
-        else locPerm.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+    DisposableEffect(granted) {
+        if (!granted) return@DisposableEffect onDispose {}
+        lastLocation(ctx)?.let { st.me = it }
+        val stop = watchLocation(ctx) { st.me = it }
+        onDispose { stop() }
+    }
+    LaunchedEffect(st.me, flyWhenFound) {
+        val m = st.me ?: return@LaunchedEffect
+        if (flyWhenFound) { flyWhenFound = false; control.flyTo(m.first, m.second, 14.0) }
+    }
+    LaunchedEffect(st.locate) { if (st.locate && !granted) locPerm.launch(LOCATION_PERMS) }
+    fun goToMe() {
+        if (!granted) { flyWhenFound = true; locPerm.launch(LOCATION_PERMS); return }
+        val m = st.me
+        if (m == null) { flyWhenFound = true; toast(ctx, "Finding your location…") } else control.flyTo(m.first, m.second, 14.0, always = true)
     }
 
     fun show(e: Event) {
@@ -181,7 +200,7 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
     val pinColor = PIN_COLORS.getValue(st.pin).second
     Box(Modifier.fillMaxSize().background(hex(MAP_STYLES.getValue(st.style).land))) {
         if (showMap) EventMap(
-            styleKey = st.style, pinColor = pinColor, pins = st.pins(), control = control,
+            styleKey = st.style, pinColor = pinColor, pins = st.pins(), me = st.me, control = control,
             bottomInset = with(density) { (if (st.focus) (st.resultsH + 10).dp else 84.dp).roundToPx() },
             onPin = { id -> st.events.firstOrNull { it.id == id }?.let { show(it) } },
             modifier = Modifier.fillMaxSize(),
@@ -207,7 +226,12 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
             Fab(onClick = { st.panel = if (st.panel == "menu") null else "menu" }, white = true) {
                 CategoriesGlyph(); if (st.cats.size < CATEGORIES.size) Badge(st.cats.size)
             }
-            Fab(onClick = { st.panel = "chat" }, white = false) { Icon(Icons.Filled.Add, "Add with AI", tint = Color.White, modifier = Modifier.size(30.dp)) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(48.dp).shadow(5.dp, CircleShape).background(Color.White, CircleShape).clip(CircleShape).clickable { goToMe() }, contentAlignment = Alignment.Center) {
+                    Icon(if (st.me != null) Icons.Filled.MyLocation else Icons.Filled.LocationSearching, "My location", tint = if (st.me != null) Ui.accent else Ui.ink, modifier = Modifier.size(24.dp))
+                }
+                Fab(onClick = { st.panel = "chat" }, white = false) { Icon(Icons.Filled.Add, "Add with AI", tint = Color.White, modifier = Modifier.size(30.dp)) }
+            }
         }
 
         Sheet(st.panel == "menu", { st.panel = null }) { CategoryTiles(st) }
@@ -226,11 +250,25 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
 
 fun toast(c: Context, s: String) = android.widget.Toast.makeText(c, s, android.widget.Toast.LENGTH_SHORT).show()
 
+val LOCATION_PERMS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+
+fun hasLocation(c: Context) = LOCATION_PERMS.any { ContextCompat.checkSelfPermission(c, it) == PackageManager.PERMISSION_GRANTED }
+
 @SuppressLint("MissingPermission")
 private fun lastLocation(c: Context): Pair<Double, Double>? = runCatching {
     val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }?.let { it.latitude to it.longitude }
 }.getOrNull()
+
+/** Location updates while the app is open (GPS and network); returns a function that stops them. */
+@SuppressLint("MissingPermission")
+private fun watchLocation(c: Context, on: (Pair<Double, Double>) -> Unit): () -> Unit {
+    val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    val l = android.location.LocationListener { on(it.latitude to it.longitude) }
+    val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+    providers.forEach { runCatching { lm.requestLocationUpdates(it, 5000L, 10f, l, android.os.Looper.getMainLooper()) } }
+    return { runCatching { lm.removeUpdates(l) } }
+}
 
 // ---------------------------------------------------------------- header + days
 

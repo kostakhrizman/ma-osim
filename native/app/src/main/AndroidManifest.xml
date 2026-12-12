@@ -2,8 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Settings "Start map at my location" -->
+    <!-- the blue "you are here" dot and the my-location button -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Settings "Update to the latest version": installs the APK it downloaded (the user confirms in Android's screen) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 

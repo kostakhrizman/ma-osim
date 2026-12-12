@@ -35,8 +35,9 @@ data class PinState(val e: Event, val hit: Boolean, val dim: Boolean)
 /** What the map screen can ask the map to do. */
 class MapControl {
     internal var map: MapLibreMap? = null
-    fun flyTo(lat: Double, lng: Double, zoom: Double = 12.5) {
-        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), maxOf(zoom, map?.cameraPosition?.zoom ?: 0.0)), 700)
+    fun flyTo(lat: Double, lng: Double, zoom: Double = 12.5, always: Boolean = false) {
+        val z = if (always) zoom else maxOf(zoom, map?.cameraPosition?.zoom ?: 0.0)
+        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), z), 700)
     }
 }
 
@@ -95,6 +96,11 @@ fun styleJson(c: Context, p: MapPalette): String {
                 .put("icon-allow-overlap", true).put("icon-ignore-placement", true)
                 .put("symbol-sort-key", JSONArray().put("get").put("z")))
             .put("paint", JSONObject().put("icon-opacity", JSONArray().put("get").put("op"))))
+        // my location: soft halo + blue dot with a white ring
+        put(JSONObject().put("id", "me-halo").put("type", "circle").put("source", "me")
+            .put("paint", JSONObject().put("circle-radius", 18).put("circle-color", "#1a6fe0").put("circle-opacity", 0.16)))
+        put(JSONObject().put("id", "me-dot").put("type", "circle").put("source", "me")
+            .put("paint", JSONObject().put("circle-radius", 7).put("circle-color", "#1a6fe0").put("circle-stroke-color", "#ffffff").put("circle-stroke-width", 2.5)))
     }
     return JSONObject().apply {
         put("version", 8)
@@ -103,6 +109,7 @@ fun styleJson(c: Context, p: MapPalette): String {
             .put("omt", JSONObject().put("type", "vector").put("url", "https://tiles.openfreemap.org/planet"))
             .put("mask", JSONObject().put("type", "geojson").put("data", JSONObject(mask)))
             .put("cities", JSONObject().put("type", "geojson").put("data", cities))
+            .put("me", JSONObject().put("type", "geojson").put("data", JSONObject().put("type", "FeatureCollection").put("features", JSONArray())))
             .put("pins", JSONObject().put("type", "geojson").put("data", JSONObject().put("type", "FeatureCollection").put("features", JSONArray()))))
         put("layers", layers)
     }.toString()
@@ -110,7 +117,7 @@ fun styleJson(c: Context, p: MapPalette): String {
 
 @Composable
 fun EventMap(
-    styleKey: String, pinColor: Long, pins: List<PinState>, control: MapControl,
+    styleKey: String, pinColor: Long, pins: List<PinState>, me: Pair<Double, Double>?, control: MapControl,
     bottomInset: Int, onPin: (String) -> Unit, modifier: Modifier = Modifier,
 ) {
     val ctx = LocalContext.current
@@ -154,6 +161,10 @@ fun EventMap(
         })
         style.getSourceAs<GeoJsonSource>("pins")?.setGeoJson(fc)
     }
+    fun setMe(style: Style, m: Pair<Double, Double>?) {
+        style.getSourceAs<GeoJsonSource>("me")?.setGeoJson(FeatureCollection.fromFeatures(
+            listOfNotNull(m?.let { Feature.fromGeometry(Point.fromLngLat(it.second, it.first)) })))
+    }
 
     LaunchedEffect(Unit) {
         view.getMapAsync { map ->
@@ -181,7 +192,7 @@ fun EventMap(
             if (loadedKey != styleKey || st == null) {
                 map.setStyle(Style.Builder().fromJson(styleJson(ctx, MAP_STYLES.getValue(styleKey)))) { style ->
                     holder[0] = styleKey; holder[1] = pinColor; holder[2] = style
-                    addImages(style, pinColor); setPins(style, pins)
+                    addImages(style, pinColor); setPins(style, pins); setMe(style, me)
                 }
             } else {
                 if (loadedColor != pinColor) { addImages(st, pinColor); holder[1] = pinColor }
@@ -189,6 +200,7 @@ fun EventMap(
             }
         }
     }
+    LaunchedEffect(me) { view.getMapAsync { (holder[2] as Style?)?.let { setMe(it, me) } } }
     LaunchedEffect(bottomInset) {
         view.getMapAsync { map -> map.uiSettings.setAttributionMargins(0, 0, (8 * density).toInt(), bottomInset + (4 * density).toInt()) }
     }
