@@ -5,6 +5,15 @@ filtered by date (floating day cards) and category (round button, bottom left).
 - Live: https://kostakhrizman.github.io/ma-osim/ (GitHub Pages, repo github.com/kostakhrizman/ma-osim, branch main, root)
 - Local: open `index.html` through a local web server.
 
+## Android app (APK)
+- Trusted Web Activity wrapping the live site (package io.github.kostakhrizman.maosim), same toolchain as the grocery app.
+- New events and site changes need NO new APK: the app loads the live site.
+- Rebuild only if the app shell changes (name, icon, colors): bump appVersionCode in android/twa-manifest.json and
+  android/app/build.gradle, run `bash android/build-apk.sh`, copy android/ma-osim.apk to ./ma-osim.apk, push.
+- Signing key: android/release.keystore + keystore.properties, local only (gitignored). Losing it means
+  the phone must uninstall before installing a new build. Its SHA-256 is listed in
+  kostakhrizman/kostakhrizman.github.io/.well-known/assetlinks.json (keep the grocery entry there too).
+
 ## Map rules (owner's requirements)
 - Judea, Samaria and the Golan are part of the land. Never draw, add or enable a boundary, Green Line, or "Area A/B/C".
 - Neighbouring countries (and Gaza) are filled gray by the mask from `geo.js` (GEO.others). No satellite imagery.
