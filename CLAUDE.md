@@ -1,4 +1,8 @@
-# Ma Osim: Israel events map
+# What's Next (formerly Ma Osim): Israel events map
+
+App name shown to the user: "What's Next" (Android label uses the typographic apostrophe: What\u2019s Next in build.gradle).
+Repo, URL and package id keep "ma-osim" / "maosim" so installed apps update in place.
+Family: the owner's wife uses the same app and the same GitHub key (Settings → Family), so her chat messages arrive as kostakhrizman.
 
 A phone-first web app showing events and places across Israel, including Judea and Samaria,
 filtered by date (floating day cards) and category (round button, bottom left).

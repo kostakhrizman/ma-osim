@@ -341,7 +341,7 @@ async function chatIssue() {
   const list = await (await gh(`/repos/${REPO}/issues?state=open&creator=${OWNER}&per_page=50`)).json();
   const found = list.find(i => i.title === "AI chat");
   n = found ? found.number : (await (await gh(`/repos/${REPO}/issues`, { method: "POST",
-    body: JSON.stringify({ title: "AI chat", body: "Messages from the Ma Osim app. Claude on the home computer reads them and replies in the app." }) })).json()).number;
+    body: JSON.stringify({ title: "AI chat", body: "Messages from the What's Next app. Claude on the home computer reads them and replies in the app." }) })).json()).number;
   localStorage.setItem("ma-osim-issue", n);
   return n;
 }
@@ -455,7 +455,7 @@ function renderSettings() {
   $("keytag").innerHTML = KEY() ? `<span class="tag">Connected</span>` : `<span class="tag warn">Not set</span>`;
   const latest = EVENTS.map(e => e.added).filter(Boolean).sort().pop();
   $("refsub").textContent = `${EVENTS.length} ${EVENTS.length === 1 ? "item" : "items"} on the map` + (latest ? ` · last added ${fmt(latest)}` : "");
-  $("ver").textContent = `Ma Osim · ${APP_VERSION ? "app v" + APP_VERSION : "web version"}`;
+  $("ver").textContent = `What's Next · ${APP_VERSION ? "app v" + APP_VERSION : "web version"}`;
 }
 function renderPinColors() {
   $("pincolors").innerHTML = Object.entries(PIN_COLORS).map(([k, p]) =>
@@ -480,6 +480,19 @@ $("keysave").addEventListener("click", () => {
   $("keybox").classList.remove("show"); renderSettings();
 });
 $("refrow").addEventListener("click", () => location.reload());
+
+// ---------- family ----------
+const APK_URL = new URL("ma-osim.apk", location.href.split("?")[0]).href;
+$("invrow").addEventListener("click", async () => {
+  const text = `What's Next: our map of things to do. Install the app: ${APK_URL}\nTo add events too: Settings → GitHub key, paste the key I'll send you.`;
+  try { if (navigator.share) return await navigator.share({ title: "What's Next", text }); } catch (_) { return; }
+  try { await navigator.clipboard.writeText(text); $("invrow").querySelector(".pill").textContent = "Copied"; } catch (_) { prompt("Copy and send:", text); }
+});
+$("copykey").addEventListener("click", async () => {
+  if (!KEY()) { $("copytag").textContent = "No key yet"; return; }
+  try { await navigator.clipboard.writeText(KEY()); $("copytag").textContent = "Copied"; } catch (_) { prompt("Copy the key:", KEY()); }
+  setTimeout(() => $("copytag").textContent = "Copy", 2500);
+});
 
 let latestInfo = null;
 async function checkUpdate() {

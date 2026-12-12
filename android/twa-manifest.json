@@ -1,8 +1,8 @@
 {
   "packageId": "io.github.kostakhrizman.maosim",
   "host": "kostakhrizman.github.io",
-  "name": "Ma Osim",
-  "launcherName": "Ma Osim",
+  "name": "What's Next",
+  "launcherName": "What's Next",
   "display": "standalone",
   "themeColor": "#FFFFFF",
   "themeColorDark": "#FFFFFF",
@@ -12,7 +12,7 @@
   "navigationDividerColorDark": "#000000",
   "backgroundColor": "#FFFFFF",
   "enableNotifications": false,
-  "startUrl": "/ma-osim/?app=2",
+  "startUrl": "/ma-osim/?app=3",
   "iconUrl": "https://kostakhrizman.github.io/ma-osim/icon-512.png",
   "maskableIconUrl": "https://kostakhrizman.github.io/ma-osim/icon-maskable-512.png",
   "splashScreenFadeOutDuration": 300,
@@ -20,8 +20,8 @@
     "path": "C:/Users/User/israel-events/android/release.keystore",
     "alias": "maosim"
   },
-  "appVersionName": "2",
-  "appVersionCode": 2,
+  "appVersionName": "3",
+  "appVersionCode": 3,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://kostakhrizman.github.io/ma-osim/manifest.webmanifest",
@@ -42,5 +42,5 @@
   "protocolHandlers": [],
   "fileHandlers": [],
   "displayOverride": [],
-  "appVersion": "2"
+  "appVersion": "3"
 }

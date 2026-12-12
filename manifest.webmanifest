@@ -1,6 +1,6 @@
 {
-  "name": "Ma Osim",
-  "short_name": "Ma Osim",
+  "name": "What's Next",
+  "short_name": "What's Next",
   "description": "Events and things to do across Israel, on a map",
   "start_url": "/ma-osim/",
   "scope": "/ma-osim/",
