@@ -150,7 +150,7 @@ fun SettingsPanel(st: AppState, onRefresh: () -> Unit) {
 
         Section("Gemini key (the AI)")
         Text(if (st.gemini.isBlank()) "Free from Google. It stays on this phone." else "Saved on this phone. Paste a new one to replace it.", color = Ui.muted, fontSize = 13.sp)
-        if (st.gemini.isBlank()) Text("Get a free key ↗", color = Ui.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+        Text(if (st.gemini.isBlank()) "Get a free key ↗" else "Get a new key ↗", color = Ui.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
             modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).clickable { openUrl(ctx, "https://aistudio.google.com/apikey") }.padding(4.dp))
         KeyField(if (st.gemini.isBlank()) "AIza…" else "••••••••") { st.gemini = it; st.prefs.gemini = it; toast(ctx, "Gemini key saved") }
 
