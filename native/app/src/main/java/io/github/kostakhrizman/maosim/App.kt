@@ -103,6 +103,8 @@ class AppState(val prefs: Prefs, initialEvents: List<Event>) {
     var panel by mutableStateOf<String?>(null)   // "detail" | "settings" | "chat" | "menu"
     var detail by mutableStateOf<Event?>(null)
     var draft by mutableStateOf("")
+    /** height of the results panel in dp (the user drags it: small / middle / tall) */
+    var resultsH by mutableStateOf(RESULTS_MID)
 
     val focus get() = a != null || q.isNotBlank()
     fun day(i: Int): LocalDate = today().plusDays(i.toLong())
@@ -180,7 +182,7 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
     Box(Modifier.fillMaxSize().background(hex(MAP_STYLES.getValue(st.style).land))) {
         if (showMap) EventMap(
             styleKey = st.style, pinColor = pinColor, pins = st.pins(), control = control,
-            bottomInset = with(density) { (if (st.focus) 210.dp else 84.dp).roundToPx() },
+            bottomInset = with(density) { (if (st.focus) (st.resultsH + 10).dp else 84.dp).roundToPx() },
             onPin = { id -> st.events.firstOrNull { it.id == id }?.let { show(it) } },
             modifier = Modifier.fillMaxSize(),
         )
@@ -194,10 +196,10 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
         AnimatedVisibility(
             visible = st.focus, modifier = Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(280)) { it },
-        ) { Results(st) { show(it) } }
+        ) { ResultsPanel(st) { show(it) } }
 
         // categories (bottom left) and "+" = AI chat (bottom right)
-        val lift by androidx.compose.animation.core.animateDpAsState(if (st.focus) 206.dp else 0.dp, tween(320), label = "lift")
+        val lift by androidx.compose.animation.core.animateDpAsState(if (st.focus) (st.resultsH - 4).dp else 0.dp, tween(if (st.focus) 60 else 320), label = "lift")
         Row(
             Modifier.fillMaxWidth().align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).offset(y = -lift),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom,
@@ -208,7 +210,7 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
             Fab(onClick = { st.panel = "chat" }, white = false) { Icon(Icons.Filled.Add, "Add with AI", tint = Color.White, modifier = Modifier.size(30.dp)) }
         }
 
-        Sheet(st.panel == "menu", { st.panel = null }) { CategoryMenu(st) }
+        Sheet(st.panel == "menu", { st.panel = null }) { CategoryTiles(st) }
         Sheet(st.panel == "detail", { st.panel = null }) { st.detail?.let { DetailCard(it) } }
         Sheet(st.panel == "settings", { st.panel = null }, tall = true) { SettingsPanel(st, onRefresh = {
             scope.launch { EventsRepo.fetch(ctx)?.let { st.events = it; toast(ctx, "Events updated") } ?: toast(ctx, "Couldn't reach the site") }
@@ -285,30 +287,6 @@ private fun DayStrip(st: AppState) {
 // ---------------------------------------------------------------- results panel
 
 @Composable
-private fun Results(st: AppState, onPick: (Event) -> Unit) {
-    val items = st.visible()
-    Surface(
-        Modifier.fillMaxWidth().height(200.dp + with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }),
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp), color = Color.White, shadowElevation = 12.dp,
-    ) {
-        Column {
-            Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(38.dp, 4.dp).background(Ui.line, CircleShape)) }
-            val title = st.a?.let { a ->
-                val f = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-                if (st.b != null) st.day(a).format(f) + " – " + st.day(st.b!!).format(f) else st.day(a).format(f)
-            } ?: "Search"
-            Text("$title · ${items.size} ${if (items.size == 1) "thing" else "things"}", Modifier.padding(start = 18.dp, top = 6.dp, bottom = 4.dp),
-                fontSize = 13.sp, color = Ui.muted, fontWeight = FontWeight.SemiBold)
-            if (items.isEmpty()) Text("Nothing here yet. Tap + to add something.", Modifier.padding(18.dp), color = Ui.muted, fontSize = 14.sp)
-            LazyColumn(contentPadding = PaddingValues(bottom = 8.dp)) {
-                items(items, key = { it.id }) { e -> EventRow(e) { onPick(e) } }
-                item { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
-            }
-        }
-    }
-}
-
-@Composable
 fun EventRow(e: Event, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconDot(e.cat, 34.dp)
@@ -346,52 +324,6 @@ private fun CategoriesGlyph() {
 private fun BoxScope.Badge(n: Int) {
     Box(Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 4.dp).size(18.dp).background(Ui.accent, CircleShape), contentAlignment = Alignment.Center) {
         Text("$n", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-/** Every window slides up from the bottom; tapping outside closes it. */
-@Composable
-fun Sheet(visible: Boolean, onClose: () -> Unit, tall: Boolean = false, keyboard: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(visible, enter = fadeIn(tween(250)), exit = fadeOut(tween(250))) {
-            Box(Modifier.fillMaxSize().background(Color(0x33000000)).clickable(remember { MutableInteractionSource() }, null, onClick = onClose))
-        }
-        AnimatedVisibility(
-            visible, modifier = Modifier.align(Alignment.BottomCenter).then(if (keyboard) Modifier.imePadding() else Modifier),
-            enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(280)) { it },
-        ) {
-            Surface(
-                Modifier.fillMaxWidth().then(if (tall) Modifier.statusBarsPadding().padding(top = 40.dp).fillMaxSize() else Modifier),
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), color = Color.White, shadowElevation = 16.dp,
-            ) {
-                Column(Modifier.navigationBarsPadding()) {
-                    Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(38.dp, 4.dp).background(Ui.line, CircleShape)) }
-                    content()
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CategoryMenu(st: AppState) {
-    val all = st.cats.size == CATEGORIES.size
-    Column(Modifier.padding(bottom = 10.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Categories", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.weight(1f))
-            Text(if (all) "Clear" else "Select all", color = Ui.accent, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { st.cats = if (all) emptySet() else CATEGORIES.keys.toSet(); st.save() }.padding(8.dp))
-        }
-        CATEGORIES.forEach { (k, c) ->
-            val on = k in st.cats
-            Row(Modifier.fillMaxWidth().clickable { st.cats = if (on) st.cats - k else st.cats + k; st.save() }.padding(horizontal = 14.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(on, null, colors = CheckboxDefaults.colors(checkedColor = Ui.accent))
-                IconDot(k, 28.dp); Spacer(Modifier.width(10.dp))
-                Text(c.label, fontSize = 15.sp, color = Ui.ink, modifier = Modifier.weight(1f))
-                val n = st.countIn(k); if (n > 0) Text("$n", color = Ui.muted, fontSize = 13.sp)
-            }
-        }
     }
 }
 
