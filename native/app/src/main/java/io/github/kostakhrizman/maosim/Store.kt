@@ -31,6 +31,7 @@ class Prefs(c: Context) {
         get() = p.getString("pin", "graphite")!!.takeIf { it in PIN_COLORS } ?: "graphite"
         set(v) = p.edit().putString("pin", v).apply()
     var key: String get() = p.getString("key", "")!!; set(v) = p.edit().putString("key", v).apply()
+    var gemini: String get() = p.getString("gemini", "")!!; set(v) = p.edit().putString("gemini", v).apply()
     var issue: Int get() = p.getInt("issue", 0); set(v) = p.edit().putInt("issue", v).apply()
 }
 
@@ -51,6 +52,9 @@ object EventsRepo {
             list
         }.getOrNull()
     }
+
+    /** after the app itself saved new events: keep them for the next start too */
+    fun store(c: Context, list: List<Event>) = runCatching { cache(c).writeText(json.encodeToString(EventsFile(today().toString(), list))) }
 
     private fun List<Event>.usable() = filter { it.lat != null && it.lng != null }
 }

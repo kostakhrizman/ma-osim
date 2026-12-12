@@ -111,7 +111,6 @@ fun SettingsPanel(st: AppState, onRefresh: () -> Unit) {
     var upd by remember { mutableStateOf("Checking…") }
     var newer by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<Float?>(null) }
-    var keyIn by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         val p = Updater.published(ctx)
         newer = p != null && p.built > Updater.built
@@ -149,30 +148,43 @@ fun SettingsPanel(st: AppState, onRefresh: () -> Unit) {
         Toggle("Past events", "Events that are already over", st.past) { st.past = it; st.save() }
         Toggle("Start map at my location", "Uses the phone's approximate location", st.locate) { st.locate = it; st.save() }
 
+        Section("Gemini key (the AI)")
+        Text(if (st.gemini.isBlank()) "Free from Google. It stays on this phone." else "Saved on this phone. Paste a new one to replace it.", color = Ui.muted, fontSize = 13.sp)
+        if (st.gemini.isBlank()) Text("Get a free key ↗", color = Ui.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+            modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).clickable { openUrl(ctx, "https://aistudio.google.com/apikey") }.padding(4.dp))
+        KeyField(if (st.gemini.isBlank()) "AIza…" else "••••••••") { st.gemini = it; st.prefs.gemini = it; toast(ctx, "Gemini key saved") }
+
         Section("GitHub key")
         Text(if (st.key.isBlank()) "Needed for the + chat. It stays on this phone." else "Saved on this phone. Paste a new one to replace it.",
             color = Ui.muted, fontSize = 13.sp)
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).height(44.dp).background(Ui.field, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
-                if (keyIn.isEmpty()) Text(if (st.key.isBlank()) "github_pat_…" else "••••••••", color = Ui.muted, fontSize = 14.sp)
-                BasicTextField(keyIn, { keyIn = it.trim() }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                    textStyle = TextStyle(fontSize = 14.sp, color = Ui.ink), modifier = Modifier.fillMaxWidth())
-            }
-            Spacer(Modifier.width(8.dp))
-            ActionButton("Save", primary = true) {
-                if (keyIn.isNotBlank()) { st.key = keyIn; st.prefs.key = keyIn; st.prefs.issue = 0; keyIn = ""; toast(ctx, "Key saved") }
-            }
-        }
+        KeyField(if (st.key.isBlank()) "github_pat_…" else "••••••••") { st.key = it; st.prefs.key = it; toast(ctx, "Key saved") }
 
         Section("Family")
         Row1(Icons.Outlined.Share, "Share the app", "Send the install link to your wife") { shareApp(ctx) }
-        if (st.key.isNotBlank()) Row1(Icons.Outlined.ContentCopy, "Copy the key", "She pastes it in her Settings to add events too") {
-            copyText(ctx, "GitHub key", st.key); toast(ctx, "Key copied")
+        if (st.key.isNotBlank()) Row1(Icons.Outlined.ContentCopy, "Copy the GitHub key", "She pastes it in her Settings to add events too") {
+            copyText(ctx, "GitHub key", st.key); toast(ctx, "GitHub key copied")
+        }
+        if (st.gemini.isNotBlank()) Row1(Icons.Outlined.ContentCopy, "Copy the Gemini key", "Same, for her AI chat") {
+            copyText(ctx, "Gemini key", st.gemini); toast(ctx, "Gemini key copied")
         }
 
         val built = if (BuildConfig.BUILT > 0) DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)
             .format(java.time.Instant.ofEpochMilli(BuildConfig.BUILT).atZone(ZoneId.systemDefault())) else "dev"
         Text("What’s Next ${BuildConfig.VERSION_NAME} · built $built", color = Ui.muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 20.dp))
+    }
+}
+
+@Composable
+private fun KeyField(hint: String, onSave: (String) -> Unit) {
+    var keyIn by remember { mutableStateOf("") }
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).height(44.dp).background(Ui.field, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+            if (keyIn.isEmpty()) Text(hint, color = Ui.muted, fontSize = 14.sp)
+            BasicTextField(keyIn, { keyIn = it.trim() }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                textStyle = TextStyle(fontSize = 14.sp, color = Ui.ink), modifier = Modifier.fillMaxWidth())
+        }
+        Spacer(Modifier.width(8.dp))
+        ActionButton("Save", primary = true) { if (keyIn.isNotBlank()) { onSave(keyIn); keyIn = "" } }
     }
 }
 
@@ -216,58 +228,57 @@ private fun Chip(label: String, on: Boolean, swatch: Color, swatch2: Color? = nu
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatPanel(st: AppState, onShow: (Event) -> Unit) {
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val api = remember { ChatApi({ st.key }, { st.prefs.issue }, { st.prefs.issue = it }) }
-    var comments by remember { mutableStateOf<List<Comment>>(emptyList()) }
-    var replies by remember { mutableStateOf<List<ChatReply>>(emptyList()) }
-    var pending by remember { mutableStateOf<List<String>>(emptyList()) }
-    var error by remember { mutableStateOf("") }
     val list = rememberLazyListState()
-
-    suspend fun reload() {
-        if (st.key.isBlank()) return
-        runCatching { api.load() }.onSuccess { (c, r) -> comments = c; replies = r; error = "" }.onFailure { error = it.message ?: "Error" }
-    }
-    LaunchedEffect(st.key) { while (true) { reload(); delay(15000) } }
+    var error by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { if (st.chat.isEmpty()) st.chat = ChatStore.load(ctx) }
 
     fun send(text: String) {
-        val t = text.trim(); if (t.isEmpty() || st.key.isBlank()) return
-        pending = pending + t
+        val t = text.trim(); if (t.isEmpty() || st.thinking) return
+        st.chat = st.chat + ChatMsg(true, t); ChatStore.save(ctx, st.chat)
+        st.thinking = true; error = ""
         scope.launch {
-            runCatching { api.send(t) }.onFailure { error = it.message ?: "Error" }
-            pending = pending - t
-            reload()
+            runCatching {
+                val (reply, add, more) = Gemini.ask(st.gemini, st.chat, st.events)
+                val (remove, options) = more
+                if (add.isNotEmpty() || remove.isNotEmpty()) {
+                    st.events = RepoEvents.apply(st.key, add, remove).filter { it.lat != null && it.lng != null }
+                    EventsRepo.store(ctx, st.events)
+                }
+                ChatMsg(false, reply, cards = add, options = options)
+            }.onSuccess { st.chat = st.chat + it; ChatStore.save(ctx, st.chat) }
+             .onFailure { error = it.message ?: "Something went wrong" }
+            st.thinking = false
         }
     }
 
     Column(Modifier.fillMaxWidth()) {
-        Text("Add with AI", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
-        if (st.key.isBlank()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Add with AI", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.weight(1f))
+            if (st.chat.isNotEmpty()) Text("Clear", color = Ui.muted, fontSize = 14.sp,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { st.chat = emptyList(); ChatStore.save(ctx, st.chat) }.padding(8.dp))
+        }
+        val missing = listOfNotNull("Gemini key".takeIf { st.gemini.isBlank() }, "GitHub key".takeIf { st.key.isBlank() })
+        if (missing.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Hello(); Text("To start, add your GitHub key once in Settings.", color = Ui.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
+                Hello(); Text("To start, add your ${missing.joinToString(" and ")} once in Settings.", color = Ui.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
                 ActionButton("Open Settings", primary = true) { st.panel = "settings" }
             }
             return@Column
         }
-        val byTo = replies.groupBy { it.to }
-        val waiting = pending.isNotEmpty() || comments.any { byTo[it.id].isNullOrEmpty() }
-        val count = comments.size + pending.size
-        LaunchedEffect(count, replies.size) { if (count > 0) list.animateScrollToItem(Int.MAX_VALUE.coerceAtMost(count * 3 + 2)) }
+        val count = st.chat.size + (if (st.thinking) 1 else 0)
+        LaunchedEffect(count) { if (count > 0) list.animateScrollToItem(count + 1) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (comments.isEmpty() && pending.isEmpty()) item { Hello() }
-            var lastDay = ""
-            comments.forEach { c ->
-                val local = c.at.atZone(ZoneId.systemDefault())
-                val day = local.toLocalDate().toString()
-                if (day != lastDay) { lastDay = day; item { Stamp(local.format(DateTimeFormatter.ofPattern("EEE HH:mm", Locale.ENGLISH))) } }
-                item(key = "c${c.id}") { Bubble(c.body, me = true) }
-                byTo[c.id].orEmpty().forEach { r -> item { BotReply(r, onShow = onShow, onSay = ::send) } }
+            if (st.chat.isEmpty()) item { Hello() }
+            items(st.chat.size) { i ->
+                val m = st.chat[i]
+                if (m.me) Bubble(m.text, me = true) else BotReply(m, onShow = onShow, onSay = ::send)
             }
-            pending.forEach { p -> item { Bubble(p, me = true, faded = true) } }
             item {
-                if (error.isNotEmpty()) Text(error, color = Color(0xFFB0600D), fontSize = 13.sp, modifier = Modifier.padding(6.dp))
-                else if (waiting) Text("Claude will reply in a few minutes (the home computer must be on)", color = Ui.muted, fontSize = 13.sp, modifier = Modifier.padding(6.dp))
+                if (st.thinking) Text("Reading and adding…", color = Ui.muted, fontSize = 13.sp, modifier = Modifier.padding(6.dp))
+                else if (error.isNotEmpty()) Text(error, color = Color(0xFFB0600D), fontSize = 13.sp, modifier = Modifier.padding(6.dp))
             }
         }
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom) {
@@ -276,7 +287,7 @@ fun ChatPanel(st: AppState, onShow: (Event) -> Unit) {
                 BasicTextField(st.draft, { st.draft = it }, maxLines = 5, textStyle = TextStyle(fontSize = 15.sp, color = Ui.ink), modifier = Modifier.fillMaxWidth())
             }
             Spacer(Modifier.width(8.dp))
-            Box(Modifier.size(46.dp).background(Ui.accent, CircleShape).clip(CircleShape).clickable { val t = st.draft; st.draft = ""; send(t) }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(46.dp).background(if (st.thinking) Ui.muted else Ui.accent, CircleShape).clip(CircleShape).clickable { val t = st.draft; if (!st.thinking) { st.draft = ""; send(t) } }, contentAlignment = Alignment.Center) {
                 Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = Color.White, modifier = Modifier.size(20.dp))
             }
         }
@@ -285,12 +296,9 @@ fun ChatPanel(st: AppState, onShow: (Event) -> Unit) {
 
 @Composable
 private fun Hello() = Text(
-    "Send a link, a link with a few words, or just text, like \"Jazz in Modi'in Thursday 8pm, free\". Claude reads it and puts it on the map.",
+    "Send a link, a link with a few words, or just text, like \"Jazz in Modi'in Thursday 8pm, free\". The AI reads it and puts it on the map in a few seconds.",
     color = Ui.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(12.dp),
 )
-
-@Composable
-private fun Stamp(t: String) = Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text(t, color = Ui.muted, fontSize = 12.sp) }
 
 @Composable
 private fun Bubble(text: String, me: Boolean, faded: Boolean = false) {
@@ -303,7 +311,7 @@ private fun Bubble(text: String, me: Boolean, faded: Boolean = false) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BotReply(r: ChatReply, onShow: (Event) -> Unit, onSay: (String) -> Unit) {
+private fun BotReply(r: ChatMsg, onShow: (Event) -> Unit, onSay: (String) -> Unit) {
     val ctx = LocalContext.current
     Column(Modifier.fillMaxWidth(0.9f).background(Ui.field, RoundedCornerShape(18.dp)).padding(12.dp)) {
         if (r.text.isNotBlank()) Text(r.text, color = Ui.ink, fontSize = 15.sp, lineHeight = 21.sp)
@@ -312,11 +320,11 @@ private fun BotReply(r: ChatReply, onShow: (Event) -> Unit, onSay: (String) -> U
                 IconDot(c.cat, 30.dp); Spacer(Modifier.width(10.dp))
                 Column {
                     Text(c.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Ui.ink)
-                    Text(listOfNotNull(CATEGORIES.getValue(c.cat).label, c.city, c.`when`).joinToString(" · "), fontSize = 12.sp, color = Ui.muted)
+                    Text(listOfNotNull(CATEGORIES.getValue(c.cat).label, c.city, if (c.isPlace) "Ongoing" else whenText(c)).joinToString(" · "), fontSize = 12.sp, color = Ui.muted)
                 }
             }
         }
-        val hasButtons = r.cards.any { it.lat != null || it.start != null } || r.options.isNotEmpty()
+        val hasButtons = r.cards.isNotEmpty() || r.options.isNotEmpty()
         if (hasButtons) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             r.cards.filter { it.lat != null }.forEach { c -> SmallBtn("Show on map") { onShow(c) } }
             r.cards.filter { it.start != null }.forEach { c -> SmallBtn("Add to Google Calendar") { addToCalendar(ctx, c) } }
