@@ -62,7 +62,8 @@ private fun errMessage(body: String) = runCatching {
 }.getOrNull() ?: ""
 
 object Gemini {
-    private val MODELS = listOf("gemini-flash-latest", "gemini-2.5-flash")
+    // tried in order: a model whose free limit is 0 or used up (429) or that this key can't use (404) is skipped
+    private val MODELS = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.0-flash")
 
     private fun system(events: List<Event>): String = """
 You add events and things to do in Israel to "What's Next", a family app that shows them on a map. Today is ${today()} (Israel time).
@@ -88,7 +89,7 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
 
     /** One turn: the conversation so far (last messages) + the new text -> the answer. */
     suspend fun ask(key: String, history: List<ChatMsg>, events: List<Event>): Triple<String, List<Event>, Pair<List<String>, List<String>>> = withContext(Dispatchers.IO) {
-        val body = buildJsonObject {
+        fun body(search: Boolean) = buildJsonObject {
             putJsonObject("systemInstruction") { putJsonArray("parts") { add(buildJsonObject { put("text", system(events)) }) } }
             putJsonArray("contents") {
                 history.takeLast(8).forEach { m ->
@@ -98,16 +99,19 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
                     })
                 }
             }
-            putJsonArray("tools") { add(buildJsonObject { putJsonObject("url_context") {} }); add(buildJsonObject { putJsonObject("google_search") {} }) }
+            putJsonArray("tools") { add(buildJsonObject { putJsonObject("url_context") {} }); if (search) add(buildJsonObject { putJsonObject("google_search") {} }) }
             putJsonObject("generationConfig") { put("temperature", 0.2) }
         }.toString()
         var last: Http? = null
-        for (model in MODELS) {
-            val r = http("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", "POST", body,
+        val tried = mutableListOf<String>()
+        models@ for (model in MODELS) for (search in listOf(true, false)) {
+            val r = http("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", "POST", body(search),
                 mapOf("x-goog-api-key" to key), readTimeout = 90000)
-            last = r
-            if (r.code == 404) continue
-            if (r.code !in 200..299) break
+            last = r; tried += "$model${if (search) "" else " (no search)"}: ${r.code}"
+            android.util.Log.i("WhatsNext", "gemini $model search=$search -> ${r.code} ${if (r.code != 200) errMessage(r.body).take(200) else ""}")
+            if (r.code == 404) break                       // no such model for this key: next model
+            if (r.code == 429 || r.code == 400 && search) continue   // limit / tool not allowed: try without search, then next model
+            if (r.code !in 200..299) break@models               // bad key etc.: no point trying other models
             val parts = json.parseToJsonElement(r.body).jsonObject["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
                 ?.get("content")?.jsonObject?.get("parts")?.jsonArray ?: JsonArray(emptyList())
             val text = parts.mapNotNull { (it as? JsonObject)?.get("text")?.jsonPrimitive?.content }.joinToString("")
@@ -118,10 +122,11 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
         }
         val r = last!!
         throw AiError(when (r.code) {
-            429 -> "The free Gemini limit is used up for now. Try again in a minute."
+            429 -> "Gemini says the free limit is used up for every model this key can use. ${errMessage(r.body).take(200)}"
             400, 401, 403 -> "Gemini refused the key (${errMessage(r.body)}). Check it in Settings."
             else -> "Gemini error ${r.code} ${errMessage(r.body)}"
-        })
+        } + "
+(tried: " + tried.joinToString("; ") + ")")
     }
 
     private fun parse(text: String): GeminiAnswer? {
