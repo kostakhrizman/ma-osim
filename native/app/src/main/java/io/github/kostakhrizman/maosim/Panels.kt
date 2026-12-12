@@ -69,35 +69,35 @@ fun DetailCard(e: Event, onDelete: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     var ask by remember { mutableStateOf(false) }
     if (ask) AlertDialog(onDismissRequest = { ask = false },
-        title = { Text("Delete this?") },
-        text = { Text("\"${e.title}\" will be removed from the map for everyone.") },
-        confirmButton = { TextButton({ ask = false; onDelete?.invoke() }) { Text("Delete", color = Color(0xFFD93025)) } },
-        dismissButton = { TextButton({ ask = false }) { Text("Cancel") } })
+        title = { Text(tr("Delete this?", "למחוק?")) },
+        text = { Text(tr("\"${e.name}\" will be removed from the map for everyone.", "\"${e.name}\" יוסר מהמפה אצל כולם.")) },
+        confirmButton = { TextButton({ ask = false; onDelete?.invoke() }) { Text(tr("Delete", "מחיקה"), color = Color(0xFFD93025)) } },
+        dismissButton = { TextButton({ ask = false }) { Text(tr("Cancel", "ביטול")) } })
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconDot(e.cat, 32.dp); Spacer(Modifier.width(10.dp))
             Text(CATEGORIES.getValue(e.cat).label, color = Ui.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
-        Text(e.title, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.padding(top = 10.dp))
-        e.titleHe?.let { Text(it, fontSize = 15.sp, color = Ui.muted, style = TextStyle(textDirection = TextDirection.Rtl), modifier = Modifier.fillMaxWidth()) }
+        Text(e.name, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.padding(top = 10.dp))
+        e.otherName?.let { Text(it, fontSize = 15.sp, color = Ui.muted, modifier = Modifier.fillMaxWidth()) }
         Spacer(Modifier.height(10.dp))
-        val whenLine = (if (e.isPlace) (e.`when` ?: "Ongoing") else whenText(e)) + (e.time?.let { " · $it" } ?: e.startTime?.let { " · $it" } ?: "")
-        InfoRow("When", whenLine)
-        listOfNotNull(e.venue, e.city).joinToString(", ").takeIf { it.isNotBlank() }?.let { InfoRow("Where", it) }
-        e.price?.let { InfoRow("Price", it) }
-        e.phone?.let { p -> InfoRow("Phone", p, link = true) { call(ctx, p) } }
+        val whenLine = (if (e.isPlace) (e.`when` ?: tr("Ongoing", "פתוח תמיד")) else whenText(e)) + (e.time?.let { " · $it" } ?: e.startTime?.let { " · $it" } ?: "")
+        InfoRow(tr("When", "מתי"), whenLine)
+        listOfNotNull(e.venue, e.city).joinToString(", ").takeIf { it.isNotBlank() }?.let { InfoRow(tr("Where", "איפה"), it) }
+        e.price?.let { InfoRow(tr("Price", "מחיר"), it) }
+        e.phone?.let { p -> InfoRow(tr("Phone", "טלפון"), p, link = true) { call(ctx, p) } }
         e.description?.let { Text(it, fontSize = 14.sp, color = Ui.ink, lineHeight = 20.sp, modifier = Modifier.padding(top = 10.dp)) }
         Spacer(Modifier.height(16.dp))
         if (e.lat != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionButton("Waze", Modifier.weight(1f)) { waze(ctx, e) }
             ActionButton("Google Maps", Modifier.weight(1f)) { googleMaps(ctx, e) }
         }
-        if (e.start != null) ActionButton("Add to Google Calendar", Modifier.fillMaxWidth().padding(top = 10.dp), primary = true, icon = Icons.Outlined.CalendarMonth) { addToCalendar(ctx, e) }
+        if (e.start != null) ActionButton(tr("Add to Google Calendar", "הוספה ליומן Google"), Modifier.fillMaxWidth().padding(top = 10.dp), primary = true, icon = Icons.Outlined.CalendarMonth) { addToCalendar(ctx, e) }
         e.url?.let { u ->
-            Text("Open original page ↗", color = Ui.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+            Text(tr("Open the website ↗", "לאתר ולהזמנות ↗"), color = Ui.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                 modifier = Modifier.padding(top = 14.dp, bottom = 10.dp).clip(RoundedCornerShape(6.dp)).clickable { openUrl(ctx, u) }.padding(4.dp))
         }
-        if (onDelete != null) Text("Delete", color = Color(0xFFD93025), fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+        if (onDelete != null) Text(tr("Delete", "מחיקה"), color = Color(0xFFD93025), fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
             modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(6.dp)).clickable { ask = true }.padding(4.dp))
         Spacer(Modifier.height(8.dp))
     }
@@ -118,69 +118,77 @@ private fun InfoRow(label: String, value: String, link: Boolean = false, onClick
 fun SettingsPanel(st: AppState, onRefresh: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var upd by remember { mutableStateOf("Checking…") }
+    var upd by remember { mutableStateOf(0) }   // 0 checking, 1 couldn't, 2 newer, 3 latest
+    var failed by remember { mutableStateOf("") }
     var newer by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(Unit) {
         val p = Updater.published(ctx)
         newer = p != null && p.built > Updater.built
-        upd = when { p == null -> "Couldn't check"; newer -> "A new version is ready"; else -> "You have the latest version" }
+        upd = when { p == null -> 1; newer -> 2; else -> 3 }
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
-        Text("Settings", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.padding(vertical = 8.dp))
+        Text(tr("Settings", "הגדרות"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.padding(vertical = 8.dp))
 
-        Row1(Icons.Outlined.SystemUpdate, "Update to the latest version", progress?.let { "Downloading ${(it * 100).toInt()}%" } ?: upd) {
+        val updText = failed.ifEmpty { when (upd) { 0 -> tr("Checking…", "בודק…"); 1 -> tr("Couldn't check", "לא הצלחתי לבדוק"); 2 -> tr("A new version is ready", "יש גרסה חדשה"); else -> tr("You have the latest version", "יש לך את הגרסה האחרונה") } }
+        Row1(Icons.Outlined.SystemUpdate, tr("Update to the latest version", "עדכון לגרסה האחרונה"), progress?.let { tr("Downloading", "מוריד") + " ${(it * 100).toInt()}%" } ?: updText) {
             if (!newer || progress != null) return@Row1
-            if (!Updater.mayInstall(ctx)) { toast(ctx, "Allow installs from What's Next, then tap Update again"); return@Row1 }
+            if (!Updater.mayInstall(ctx)) { toast(ctx, tr("Allow installs from What's Next, then tap Update again", "אשרו התקנות מהאפליקציה, ואז לחצו שוב על עדכון")); return@Row1 }
             scope.launch {
                 progress = 0f
                 runCatching { Updater.download(ctx) { p -> scope.launch { progress = p } } }
                     .onSuccess { progress = null; Updater.install(ctx, it) }
-                    .onFailure { progress = null; upd = "Download failed (${it.javaClass.simpleName}: ${it.message ?: ""}). Try again" }
+                    .onFailure { progress = null; failed = tr("Download failed", "ההורדה נכשלה") + " (${it.javaClass.simpleName}: ${it.message ?: ""}). " + tr("Try again", "נסו שוב") }
             }
         }
         progress?.let { LinearProgressIndicator(progress = { it }, Modifier.fillMaxWidth().padding(bottom = 6.dp), color = Ui.accent) }
-        Row1(Icons.Outlined.Refresh, "Refresh events", "${st.events.size} on the map", onRefresh)
+        Row1(Icons.Outlined.Refresh, tr("Refresh events", "רענון האירועים"), "${st.events.size} " + tr("on the map", "על המפה"), onRefresh)
 
-        Section("Map style")
+        Section(tr("Language", "שפה"))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LangChip("עברית", Lang.he) { Lang.he = true; st.prefs.he = true }
+            LangChip("English", !Lang.he) { Lang.he = false; st.prefs.he = false }
+        }
+
+        Section(tr("Map style", "סגנון מפה"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MAP_STYLES.forEach { (k, p) ->
-                Chip(p.label, st.style == k, swatch = hex(p.land), swatch2 = hex(p.mw)) { st.style = k; st.save() }
+                Chip(styleName(k, p.label), st.style == k, swatch = hex(p.land), swatch2 = hex(p.mw)) { st.style = k; st.save() }
             }
         }
-        Section("Pin color")
+        Section(tr("Pin color", "צבע הסיכות"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PIN_COLORS.forEach { (k, v) -> Chip(v.first, st.pin == k, swatch = Color(v.second)) { st.pin = k; st.save() } }
+            PIN_COLORS.forEach { (k, v) -> Chip(pinName(k, v.first), st.pin == k, swatch = Color(v.second)) { st.pin = k; st.save() } }
         }
 
-        Section("Show")
-        Toggle("Ongoing places", "Restaurants and spots with no date", st.places) { st.places = it; st.save() }
-        Toggle("Past events", "Events that are already over", st.past) { st.past = it; st.save() }
-        Toggle("Start map at my location", "Uses the phone's approximate location", st.locate) { st.locate = it; st.save() }
+        Section(tr("Show", "להציג"))
+        Toggle(tr("Ongoing places", "מקומות קבועים"), tr("Restaurants and spots with no date", "מסעדות ומקומות בלי תאריך"), st.places) { st.places = it; st.save() }
+        Toggle(tr("Past events", "אירועים שעברו"), tr("Events that are already over", "אירועים שכבר הסתיימו"), st.past) { st.past = it; st.save() }
+        Toggle(tr("Start map at my location", "לפתוח את המפה במיקום שלי"), tr("Uses the phone's approximate location", "משתמש במיקום של הטלפון"), st.locate) { st.locate = it; st.save() }
 
-        Section("Gemini key (the AI)")
-        Text(if (st.gemini.isBlank()) "Free from Google. It stays on this phone." else "Saved on this phone. Paste a new one to replace it.", color = Ui.muted, fontSize = 13.sp)
-        Text(if (st.gemini.isBlank()) "Get a free key ↗" else "Get a new key ↗", color = Ui.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+        Section(tr("Gemini key (the AI)", "מפתח Gemini (הבינה המלאכותית)"))
+        Text(if (st.gemini.isBlank()) tr("From Google. It stays on this phone.", "מ-Google. נשמר רק בטלפון הזה.") else tr("Saved on this phone. Paste a new one to replace it.", "שמור בטלפון. הדביקו חדש כדי להחליף."), color = Ui.muted, fontSize = 13.sp)
+        Text(if (st.gemini.isBlank()) tr("Get a key ↗", "קבלת מפתח ↗") else tr("Get a new key ↗", "קבלת מפתח חדש ↗"), color = Ui.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
             modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).clickable { openUrl(ctx, "https://aistudio.google.com/apikey") }.padding(4.dp))
-        KeyField(if (st.gemini.isBlank()) "AIza…" else "••••••••") { st.gemini = it; st.prefs.gemini = it; toast(ctx, "Gemini key saved") }
+        KeyField(if (st.gemini.isBlank()) "AIza…" else "••••••••") { st.gemini = it; st.prefs.gemini = it; toast(ctx, tr("Gemini key saved", "מפתח Gemini נשמר")) }
 
-        Section("GitHub key")
-        Text(if (st.key.isBlank()) "Needed for the + chat. It stays on this phone." else "Saved on this phone. Paste a new one to replace it.",
+        Section(tr("GitHub key", "מפתח GitHub"))
+        Text(if (st.key.isBlank()) tr("Needed for the + chat. It stays on this phone.", "נדרש לצ'אט של +. נשמר רק בטלפון הזה.") else tr("Saved on this phone. Paste a new one to replace it.", "שמור בטלפון. הדביקו חדש כדי להחליף."),
             color = Ui.muted, fontSize = 13.sp)
-        KeyField(if (st.key.isBlank()) "github_pat_…" else "••••••••") { st.key = it; st.prefs.key = it; toast(ctx, "Key saved") }
+        KeyField(if (st.key.isBlank()) "github_pat_…" else "••••••••") { st.key = it; st.prefs.key = it; toast(ctx, tr("Key saved", "המפתח נשמר")) }
 
-        Section("Family")
-        Row1(Icons.Outlined.Share, "Share the app", "Send the install link to your wife") { shareApp(ctx) }
-        if (st.key.isNotBlank()) Row1(Icons.Outlined.ContentCopy, "Copy the GitHub key", "She pastes it in her Settings to add events too") {
-            copyText(ctx, "GitHub key", st.key); toast(ctx, "GitHub key copied")
+        Section(tr("Family", "משפחה"))
+        Row1(Icons.Outlined.Share, tr("Share the app", "שיתוף האפליקציה"), tr("Send the install link", "שליחת קישור ההתקנה")) { shareApp(ctx) }
+        if (st.key.isNotBlank()) Row1(Icons.Outlined.ContentCopy, tr("Copy the GitHub key", "העתקת מפתח GitHub"), tr("Paste it in the other phone's Settings to add events too", "להדביק בהגדרות בטלפון השני כדי להוסיף אירועים")) {
+            copyText(ctx, "GitHub key", st.key); toast(ctx, tr("GitHub key copied", "מפתח GitHub הועתק"))
         }
-        if (st.gemini.isNotBlank()) Row1(Icons.Outlined.ContentCopy, "Copy the Gemini key", "Same, for her AI chat") {
-            copyText(ctx, "Gemini key", st.gemini); toast(ctx, "Gemini key copied")
+        if (st.gemini.isNotBlank()) Row1(Icons.Outlined.ContentCopy, tr("Copy the Gemini key", "העתקת מפתח Gemini"), tr("Same, for the AI chat", "אותו דבר, לצ'אט")) {
+            copyText(ctx, "Gemini key", st.gemini); toast(ctx, tr("Gemini key copied", "מפתח Gemini הועתק"))
         }
 
         val built = if (BuildConfig.BUILT > 0) DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)
             .format(java.time.Instant.ofEpochMilli(BuildConfig.BUILT).atZone(ZoneId.systemDefault())) else "dev"
-        Text("What’s Next ${BuildConfig.VERSION_NAME} · built $built", color = Ui.muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 20.dp))
+        Text("What’s Next ${BuildConfig.VERSION_NAME} · " + tr("built", "נבנתה") + " $built", color = Ui.muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 20.dp))
     }
 }
 
@@ -194,7 +202,7 @@ private fun KeyField(hint: String, onSave: (String) -> Unit) {
                 textStyle = TextStyle(fontSize = 14.sp, color = Ui.ink), modifier = Modifier.fillMaxWidth())
         }
         Spacer(Modifier.width(8.dp))
-        ActionButton("Save", primary = true) { if (keyIn.isNotBlank()) { onSave(keyIn); keyIn = "" } }
+        ActionButton(tr("Save", "שמירה"), primary = true) { if (keyIn.isNotBlank()) { onSave(keyIn); keyIn = "" } }
     }
 }
 
@@ -258,22 +266,22 @@ fun ChatPanel(st: AppState, onShow: (Event) -> Unit) {
                 }
                 ChatMsg(false, reply, cards = add, options = options)
             }.onSuccess { st.chat = st.chat + it; ChatStore.save(ctx, st.chat) }
-             .onFailure { error = it.message ?: "Something went wrong" }
+             .onFailure { error = it.message ?: tr("Something went wrong", "משהו השתבש") }
             st.thinking = false
         }
     }
 
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Add with AI", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.weight(1f))
-            if (st.chat.isNotEmpty()) Text("Clear", color = Ui.muted, fontSize = 14.sp,
+            Text(tr("Add with AI", "הוספה עם AI"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.weight(1f))
+            if (st.chat.isNotEmpty()) Text(tr("Clear", "ניקוי"), color = Ui.muted, fontSize = 14.sp,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { st.chat = emptyList(); ChatStore.save(ctx, st.chat) }.padding(8.dp))
         }
-        val missing = listOfNotNull("Gemini key".takeIf { st.gemini.isBlank() }, "GitHub key".takeIf { st.key.isBlank() })
+        val missing = listOfNotNull(tr("Gemini key", "מפתח Gemini").takeIf { st.gemini.isBlank() }, tr("GitHub key", "מפתח GitHub").takeIf { st.key.isBlank() })
         if (missing.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Hello(); Text("To start, add your ${missing.joinToString(" and ")} once in Settings.", color = Ui.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
-                ActionButton("Open Settings", primary = true) { st.panel = "settings" }
+                Hello(); Text(tr("To start, add your ${missing.joinToString(" and ")} once in Settings.", "כדי להתחיל, הוסיפו ${missing.joinToString(" ו")} פעם אחת בהגדרות."), color = Ui.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
+                ActionButton(tr("Open Settings", "להגדרות"), primary = true) { st.panel = "settings" }
             }
             return@Column
         }
@@ -287,18 +295,18 @@ fun ChatPanel(st: AppState, onShow: (Event) -> Unit) {
                 if (m.me) Bubble(m.text, me = true) else BotReply(m, onShow = onShow, onSay = ::send)
             }
             item {
-                if (st.thinking) Text("Reading and adding…", color = Ui.muted, fontSize = 13.sp, modifier = Modifier.padding(6.dp))
+                if (st.thinking) Text(tr("Reading and adding…", "קורא ומוסיף…"), color = Ui.muted, fontSize = 13.sp, modifier = Modifier.padding(6.dp))
                 else if (error.isNotEmpty()) Text(error, color = Color(0xFFB0600D), fontSize = 13.sp, modifier = Modifier.padding(6.dp))
             }
         }
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom) {
             Box(Modifier.weight(1f).heightIn(min = 46.dp).background(Ui.field, RoundedCornerShape(23.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
-                if (st.draft.isEmpty()) Text("A link, or tell me about an event…", color = Ui.muted, fontSize = 15.sp)
+                if (st.draft.isEmpty()) Text(tr("A link, or tell me about an event…", "קישור, או ספרו לי על אירוע…"), color = Ui.muted, fontSize = 15.sp)
                 BasicTextField(st.draft, { st.draft = it }, maxLines = 5, textStyle = TextStyle(fontSize = 15.sp, color = Ui.ink), modifier = Modifier.fillMaxWidth())
             }
             Spacer(Modifier.width(8.dp))
             Box(Modifier.size(46.dp).background(if (st.thinking) Ui.muted else Ui.accent, CircleShape).clip(CircleShape).clickable { val t = st.draft; if (!st.thinking) { st.draft = ""; send(t) } }, contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(Icons.AutoMirrored.Filled.Send, tr("Send", "שליחה"), tint = Color.White, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -306,7 +314,8 @@ fun ChatPanel(st: AppState, onShow: (Event) -> Unit) {
 
 @Composable
 private fun Hello() = Text(
-    "Send a link, a link with a few words, or just text, like \"Jazz in Modi'in Thursday 8pm, free\". The AI reads it and puts it on the map in a few seconds.",
+    tr("Send a link, a link with a few words, or just text, like \"Jazz in Modi'in Thursday 8pm, free\". The AI reads it and puts it on the map in a few seconds.",
+        "שלחו קישור, קישור עם כמה מילים, או סתם טקסט, למשל \"ג׳אז במודיעין ביום חמישי ב-20:00, בחינם\". הבינה המלאכותית קוראת ומוסיפה למפה תוך כמה שניות."),
     color = Ui.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(12.dp),
 )
 
@@ -329,15 +338,15 @@ private fun BotReply(r: ChatMsg, onShow: (Event) -> Unit, onSay: (String) -> Uni
             Row(Modifier.fillMaxWidth().padding(top = 8.dp).background(Color.White, RoundedCornerShape(12.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconDot(c.cat, 30.dp); Spacer(Modifier.width(10.dp))
                 Column {
-                    Text(c.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Ui.ink)
-                    Text(listOfNotNull(CATEGORIES.getValue(c.cat).label, c.city, if (c.isPlace) "Ongoing" else whenText(c)).joinToString(" · "), fontSize = 12.sp, color = Ui.muted)
+                    Text(c.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Ui.ink)
+                    Text(listOfNotNull(CATEGORIES.getValue(c.cat).label, c.city, if (c.isPlace) tr("Ongoing", "פתוח תמיד") else whenText(c)).joinToString(" · "), fontSize = 12.sp, color = Ui.muted)
                 }
             }
         }
         val hasButtons = r.cards.isNotEmpty() || r.options.isNotEmpty()
         if (hasButtons) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            r.cards.filter { it.lat != null }.forEach { c -> SmallBtn("Show on map") { onShow(c) } }
-            r.cards.filter { it.start != null }.forEach { c -> SmallBtn("Add to Google Calendar") { addToCalendar(ctx, c) } }
+            r.cards.filter { it.lat != null }.forEach { c -> SmallBtn(tr("Show on map", "להראות במפה")) { onShow(c) } }
+            r.cards.filter { it.start != null }.forEach { c -> SmallBtn(tr("Add to Google Calendar", "הוספה ליומן")) { addToCalendar(ctx, c) } }
             r.options.forEach { o -> SmallBtn(o, primary = true) { onSay(o) } }
         }
     }
@@ -348,4 +357,13 @@ private fun SmallBtn(t: String, primary: Boolean = false, onClick: () -> Unit) {
     Text(t, color = if (primary) Color.White else Ui.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (primary) Ui.accent else Color.White)
             .border(1.dp, if (primary) Ui.accent else Ui.line, RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp))
+}
+
+@Composable
+private fun LangChip(label: String, on: Boolean, onClick: () -> Unit) {
+    Box(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(if (on) Ui.accent else Color.White)
+        .border(1.dp, if (on) Ui.accent else Ui.line, RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center) {
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else Ui.ink)
+    }
 }

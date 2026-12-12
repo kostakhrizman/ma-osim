@@ -56,7 +56,7 @@ internal fun http(url: String, method: String = "GET", body: String? = null, hea
         val text = (if (code in 200..299) h.inputStream else h.errorStream)?.bufferedReader()?.readText() ?: ""
         return Http(code, text)
     } catch (e: java.io.IOException) {
-        throw AiError("No connection. Try again in a moment.")
+        throw AiError(tr("No connection. Try again in a moment.", "אין חיבור. נסו שוב בעוד רגע."))
     } finally { h.disconnect() }
 }
 
@@ -80,14 +80,14 @@ For every event or place:
 - category is one of: ${CATEGORIES.keys.joinToString(", ")}.
   A workshop, class or course (סדנה, חוג, קורס) is "lecture" even when it is about food, art or music. "food" is only for restaurants, cafes, bars and food markets.
   A workshop with dates you can book is kind "event" with those dates. If it repeats every week (e.g. every Tuesday 17:00-20:00), use kind "event", start null, "days": ["tue"] (sun mon tue wed thu fri sat) and start_time / end_time. Only use kind "place" when there is no schedule at all.
-- title in English, title_he the Hebrew name when there is one. description: 1-3 short sentences. Add price and phone when known.
+- title in English and title_he in Hebrew (always both). description: 1-3 short sentences in ${if (Lang.he) "Hebrew" else "English"}; "time" text in the same language. Add price and phone when known.
 - url: the page where people book or reserve: the venue's own website, or its ticket / booking page. Make sure it really opens (not "page not found"). If the user's link is broken or is a listing site, search for the venue's own site and use that.
 - id: a short unique slug in English, e.g. "jazz-modiin-2026-12-18".
 If the same event is already in the list below, re-use its id (that updates it). If the user asks to remove something, put its id in "remove".
 If the date or the place is unclear, add nothing: ask a short question in "reply" and give 2-4 short answer choices in "options".
 
 Answer with ONE JSON object only, no other text:
-{"reply": "short friendly answer in English", "add": [ {"id":"","kind":"event","category":"","title":"","title_he":null,"start":"","end":null,"time":null,"start_time":null,"end_time":null,"venue":"","city":"","price":null,"phone":null,"url":null,"description":"","lat":0,"lng":0,"days":null} ], "remove": [], "options": []}
+{"reply": "short friendly answer in ${if (Lang.he) "Hebrew" else "English"}", "add": [ {"id":"","kind":"event","category":"","title":"","title_he":null,"start":"","end":null,"time":null,"start_time":null,"end_time":null,"venue":"","city":"","price":null,"phone":null,"url":null,"description":"","lat":0,"lng":0,"days":null} ], "remove": [], "options": []}
 
 Already on the map (id | title | start | city):
 ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} | ${it.city ?: ""}" }}
@@ -127,14 +127,14 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
                 android.util.Log.w("WhatsNext", "unreadable answer: ${text.take(500)}")
                 if (text.contains('{') && ++badTries < 2) continue   // looked like JSON but broken: ask once more
                 return@withContext Triple(text.trim().takeIf { it.isNotBlank() && !it.contains('{') }
-                    ?: "Sorry, the answer came back broken. Please send it again.", emptyList(), emptyList<String>() to emptyList())
+                    ?: tr("Sorry, the answer came back broken. Please send it again.", "סליחה, התשובה הגיעה שבורה. שלחו שוב בבקשה."), emptyList(), emptyList<String>() to emptyList())
             }
             // no coordinates from the model: find the spot with OpenStreetMap's free address search
             val located = a.add.filter { it.title.isNotBlank() }.map { e -> if (e.lat != null && e.lng != null) e else geocode(e) }
             val clean = located.filter { it.lat != null && it.lng != null }
                 .map { it.copy(category = if (it.category in CATEGORIES) it.category else "other", `when` = null, added = today().toString()) }
             val lost = located.size - clean.size
-            val reply = a.reply + if (lost > 0) "\n($lost couldn't be placed on the map — tell me the address and I'll add it.)" else ""
+            val reply = a.reply + if (lost > 0) "\n(" + tr("$lost couldn't be placed on the map — tell me the address and I'll add it.", "$lost לא הצלחתי למקם על המפה — כתבו לי את הכתובת ואוסיף.") + ")" else ""
             // dead links: ask once more for the venue's own booking site; if still dead, leave the link out
             val dead = clean.mapNotNull { it.url }.filter { !opens(it) }
             if (dead.isNotEmpty() && !fixing) {
@@ -266,7 +266,7 @@ object RepoEvents {
             }
             return@withContext list
         }
-        throw AiError("Couldn't save (the list changed at the same moment). Try again.")
+        throw AiError(tr("Couldn't save (the list changed at the same moment). Try again.", "לא הצלחתי לשמור (הרשימה השתנתה באותו רגע). נסו שוב."))
     }
 }
 

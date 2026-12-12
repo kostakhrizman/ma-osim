@@ -20,16 +20,15 @@ fun today(): LocalDate = LocalDate.now(TZ)
 
 /** "Thu 18 Dec" or "Thu 18 – Sat 20 Dec" */
 fun whenText(e: Event): String {
-    if (e.weekly) return "Every " + e.days.orEmpty().map { it.trim().take(3).replaceFirstChar { c -> c.uppercase() } }.joinToString(" & ")
-    val a = e.startDate ?: return e.`when` ?: "Ongoing"
+    if (e.weekly) return tr("Every ", "כל יום ") + e.days.orEmpty().joinToString(tr(" & ", " ו")) { weekdayKey(it) }
+    val a = e.startDate ?: return e.`when` ?: tr("Ongoing", "פתוח תמיד")
     val b = e.endDate ?: a
-    val f = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-    return if (a == b) a.format(f) else a.format(DateTimeFormatter.ofPattern(if (a.month == b.month) "EEE d" else "EEE d MMM", Locale.ENGLISH)) + " – " + b.format(f)
+    return if (a == b) dateText(a) else dateText(a, month = a.month != b.month) + " – " + dateText(b)
 }
 
 private fun open(c: Context, uri: String) {
     try { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    catch (_: ActivityNotFoundException) { Toast.makeText(c, "No app can open this", Toast.LENGTH_SHORT).show() }
+    catch (_: ActivityNotFoundException) { Toast.makeText(c, tr("No app can open this", "אין אפליקציה שיכולה לפתוח את זה"), Toast.LENGTH_SHORT).show() }
 }
 
 fun openUrl(c: Context, url: String) = open(c, url)
@@ -59,13 +58,13 @@ fun addToCalendar(c: Context, e: Event) {
             .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
     }
     try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    catch (_: ActivityNotFoundException) { Toast.makeText(c, "No calendar app found", Toast.LENGTH_SHORT).show() }
+    catch (_: ActivityNotFoundException) { Toast.makeText(c, tr("No calendar app found", "לא נמצאה אפליקציית יומן"), Toast.LENGTH_SHORT).show() }
 }
 
 fun shareApp(c: Context) {
-    val text = "What's Next: events and things to do around Israel on a map.\n" +
-        "Install: ${SITE}whats-next.apk\nTo add events too, ask me for the key and paste it in Settings → GitHub key."
-    c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share What's Next")
+    val text = tr("What's Next: events and things to do around Israel on a map.\nInstall: ${SITE}whats-next.apk\nTo add events too, ask me for the key and paste it in Settings → GitHub key.",
+        "What's Next: אירועים ודברים לעשות בכל הארץ, על מפה.\nהתקנה: ${SITE}whats-next.apk\nכדי להוסיף אירועים, בקשו ממני את המפתח והדביקו אותו בהגדרות ← מפתח GitHub.")
+    c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), tr("Share What's Next", "שיתוף האפליקציה"))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 

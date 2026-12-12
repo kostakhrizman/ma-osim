@@ -25,6 +25,7 @@ class Prefs(c: Context) {
     var past: Boolean get() = p.getBoolean("past", false); set(v) = p.edit().putBoolean("past", v).apply()
     var locate: Boolean get() = p.getBoolean("locate", false); set(v) = p.edit().putBoolean("locate", v).apply()
     var radius: Int get() = p.getInt("radius", 10); set(v) = p.edit().putInt("radius", v).apply()
+    var he: Boolean get() = p.getBoolean("he", true); set(v) = p.edit().putBoolean("he", v).apply()
     var style: String
         get() = p.getString("style", "white")!!.takeIf { it in MAP_STYLES } ?: "white"
         set(v) = p.edit().putString("style", v).apply()

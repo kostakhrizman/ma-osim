@@ -68,7 +68,7 @@ fun styleJson(c: Context, p: MapPalette): String {
     val mask = runCatching { c.assets.open("others.geojson").bufferedReader().readText() }.getOrDefault("""{"type":"FeatureCollection","features":[]}""")
     val cities = JSONObject().put("type", "FeatureCollection").put("features", JSONArray().apply {
         CITIES.forEach { (n, ll, t) ->
-            put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("n", n).put("t", t))
+            put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("n", cityName(n)).put("t", t))
                 .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray().put(ll.second).put(ll.first))))
         }
     })
@@ -192,7 +192,7 @@ fun EventMap(
         view.getMapAsync { map ->
             val loadedKey = holder[0] as String?; val loadedColor = holder[1] as Long?; val st = holder[2] as Style?
             if (loadedKey != styleKey || st == null) {
-                map.setStyle(Style.Builder().fromJson(styleJson(ctx, MAP_STYLES.getValue(styleKey)))) { style ->
+                map.setStyle(Style.Builder().fromJson(styleJson(ctx, MAP_STYLES.getValue(styleKey.substringBefore("|"))))) { style ->
                     holder[0] = styleKey; holder[1] = pinColor; holder[2] = style
                     addImages(style, pinColor); setPins(style, pins); setMe(style, me)
                 }

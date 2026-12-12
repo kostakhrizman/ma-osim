@@ -38,7 +38,7 @@ class ScreensTest {
         return AppState(Prefs(ctx), sample())
     }
     private fun shot(name: String, st: AppState) {
-        compose.setContent { MaterialTheme(colorScheme = lightColorScheme(primary = Ui.accent)) { WhatsNextApp(st, showMap = false) } }
+        compose.setContent { MaterialTheme(colorScheme = lightColorScheme(primary = Ui.accent)) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides if (Lang.he) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content, textAlign = if (Lang.he) androidx.compose.ui.text.style.TextAlign.Right else androidx.compose.ui.text.style.TextAlign.Left)) { WhatsNextApp(st, showMap = false) } } } }
         compose.mainClock.advanceTimeBy(1000)
         compose.onRoot().captureRoboImage("$out/$name.png")
     }

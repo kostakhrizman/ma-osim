@@ -115,13 +115,12 @@ fun ResultsPanel(st: AppState, onPick: (Event) -> Unit) {
             Column {
                 Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(38.dp, 4.dp).background(Ui.line, CircleShape)) }
                 val title = st.a?.let { a ->
-                    val f = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-                    if (st.b != null) st.day(a).format(f) + " – " + st.day(st.b!!).format(f) else st.day(a).format(f)
-                } ?: st.near?.let { if (it.me) "Near you" else "Near " + it.label.substringBefore(",") } ?: "Search"
-                Text("$title · ${items.size} ${if (items.size == 1) "thing" else "things"}", Modifier.padding(start = 18.dp, top = 6.dp, bottom = 4.dp),
+                    if (st.b != null) dateText(st.day(a)) + " – " + dateText(st.day(st.b!!)) else dateText(st.day(a))
+                } ?: st.near?.let { if (it.me) tr("Near you", "קרוב אליך") else tr("Near ", "ליד ") + it.label.substringBefore(",") } ?: tr("Search", "חיפוש")
+                Text("$title · ${items.size} " + if (items.size == 1) tr("thing", "פריט") else tr("things", "פריטים"), Modifier.padding(start = 18.dp, top = 6.dp, bottom = 4.dp),
                     fontSize = 13.sp, color = Ui.muted, fontWeight = FontWeight.SemiBold)
                 LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 8.dp)) {
-                    if (items.isEmpty()) item { Text("Nothing here yet. Tap + to add something.", Modifier.padding(18.dp), color = Ui.muted, fontSize = 14.sp) }
+                    if (items.isEmpty()) item { Text(tr("Nothing here yet. Tap + to add something.", "אין כאן עדיין כלום. לחצו + כדי להוסיף."), Modifier.padding(18.dp), color = Ui.muted, fontSize = 14.sp) }
                     items(items, key = { it.id }) { e -> EventRow(e, st.km(e)) { onPick(e) } }
                     item { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
                 }
@@ -183,8 +182,8 @@ fun CategoryTiles(st: AppState) {
     val all = st.cats.size == CATEGORIES.size
     Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Categories", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.weight(1f))
-            Text(if (all) "Clear" else "Select all", color = Ui.accent, fontWeight = FontWeight.SemiBold,
+            Text(tr("Categories", "קטגוריות"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.weight(1f))
+            Text(if (all) tr("Clear", "ניקוי") else tr("Select all", "בחירת הכל"), color = Ui.accent, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { st.cats = if (all) emptySet() else CATEGORIES.keys.toSet(); st.save() }.padding(8.dp))
         }
         CATEGORIES.entries.chunked(4).forEach { row ->

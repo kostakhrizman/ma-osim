@@ -68,7 +68,7 @@ object Places {
     suspend fun find(q: String): List<Near> = withContext(Dispatchers.IO) {
         runCatching {
             val r = http("https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=il&q=" +
-                java.net.URLEncoder.encode(q, "UTF-8"), headers = mapOf("Accept-Language" to "en,he"))
+                java.net.URLEncoder.encode(q, "UTF-8"), headers = mapOf("Accept-Language" to tr("en,he", "he,en")))
             if (r.code != 200) return@runCatching emptyList()
             json.parseToJsonElement(r.body).jsonArray.mapNotNull { el ->
                 val o = el.jsonObject
@@ -96,33 +96,33 @@ fun NearPanel(st: AppState, onMe: () -> Unit, onPick: (Near) -> Unit) {
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Search near", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.weight(1f))
-            if (st.near != null) Text("Clear", color = Ui.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+            Text(tr("Search near", "חיפוש לפי מקום"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ui.ink, modifier = Modifier.weight(1f))
+            if (st.near != null) Text(tr("Clear", "ניקוי"), color = Ui.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                 modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { st.near = null }.padding(6.dp))
         }
         Spacer(Modifier.height(10.dp))
-        NearRow(Icons.Filled.MyLocation, "Near me", st.near?.me == true, onMe)
+        NearRow(Icons.Filled.MyLocation, tr("Near me", "קרוב אליי"), st.near?.me == true, onMe)
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth().height(46.dp).border(1.dp, Color(0xFFDADCE0), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, null, tint = Ui.muted, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) {
-                if (text.isEmpty()) Text("City or address (עברית OK)", color = Ui.muted, fontSize = 15.sp)
+                if (text.isEmpty()) Text(tr("City or address (Hebrew OK)", "עיר או כתובת"), color = Ui.muted, fontSize = 15.sp)
                 BasicTextField(text, { text = it }, singleLine = true, textStyle = TextStyle(fontSize = 15.sp, color = Ui.ink),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { go() }),
                     modifier = Modifier.fillMaxWidth())
             }
-            Text(if (busy) "…" else "Find", color = Ui.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { go() }.padding(6.dp))
+            Text(if (busy) "…" else tr("Find", "חיפוש"), color = Ui.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { go() }.padding(6.dp))
         }
-        if (none) Text("Nothing found. Try a city name.", color = Ui.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+        if (none) Text(tr("Nothing found. Try a city name.", "לא נמצא. נסו שם של עיר."), color = Ui.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         found.forEach { p -> NearRow(Icons.Outlined.Place, p.label, st.near?.label == p.label) { onPick(p) } }
-        Text("How far", color = Ui.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+        Text(tr("How far", "מרחק"), color = Ui.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RADII.forEach { km ->
                 val on = st.radius == km
                 Box(Modifier.clip(RoundedCornerShape(18.dp)).background(if (on) Ui.accent else Color(0xFFF1F3F4)).clickable { st.radius = km; st.save() }
                     .padding(horizontal = 14.dp, vertical = 8.dp)) {
-                    Text("$km km", color = if (on) Color.White else Ui.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("$km " + tr("km", "ק״מ"), color = if (on) Color.White else Ui.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

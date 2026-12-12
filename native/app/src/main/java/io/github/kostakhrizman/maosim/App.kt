@@ -175,7 +175,7 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
     var flyWhenFound by remember { mutableStateOf(st.locate) }
     val locPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         granted = r.values.any { it }
-        if (!granted) toast(ctx, "Location is off for What's Next")
+        if (!granted) toast(ctx, tr("Location is off for What's Next", "המיקום כבוי לאפליקציה"))
     }
     DisposableEffect(granted) {
         if (!granted) return@DisposableEffect onDispose {}
@@ -191,7 +191,7 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
     fun goToMe() {
         if (!granted) { flyWhenFound = true; locPerm.launch(LOCATION_PERMS); return }
         val m = st.me
-        if (m == null) { flyWhenFound = true; toast(ctx, "Finding your location…") } else control.flyTo(m.first, m.second, 14.0, always = true)
+        if (m == null) { flyWhenFound = true; toast(ctx, tr("Finding your location…", "מחפש את המיקום שלך…")) } else control.flyTo(m.first, m.second, 14.0, always = true)
     }
 
     fun show(e: Event) {
@@ -203,7 +203,7 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
     LaunchedEffect(st.near, st.radius) { st.near?.let { control.flyTo(it.lat, it.lng, zoomFor(st.radius), always = true) } }
     fun nearMe() {
         val m = st.me
-        if (m == null) { goToMe(); toast(ctx, "Finding your location… tap Near me again in a moment"); return }
+        if (m == null) { goToMe(); toast(ctx, tr("Finding your location… tap Near me again in a moment", "מחפש את המיקום שלך… לחצו שוב על קרוב אליי בעוד רגע")); return }
         st.near = Near("you", m.first, m.second, me = true); st.panel = null
     }
 
@@ -219,7 +219,7 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
     val pinColor = PIN_COLORS.getValue(st.pin).second
     Box(Modifier.fillMaxSize().background(hex(MAP_STYLES.getValue(st.style).land))) {
         if (showMap) EventMap(
-            styleKey = st.style, pinColor = pinColor, pins = st.pins(), me = st.me, control = control,
+            styleKey = st.style + if (Lang.he) "|he" else "|en", pinColor = pinColor, pins = st.pins(), me = st.me, control = control,
             bottomInset = with(density) { (if (st.focus) (st.resultsH + 10).dp else 84.dp).roundToPx() },
             onPin = { id -> st.events.firstOrNull { it.id == id }?.let { show(it) } },
             modifier = Modifier.fillMaxSize(),
@@ -233,8 +233,8 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (n.me) Icons.Filled.MyLocation else Icons.Outlined.Place, null, tint = Ui.accent, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Within ${st.radius} km of ${if (n.me) "you" else n.label.substringBefore(",")}", fontSize = 13.sp, color = Ui.ink, fontWeight = FontWeight.SemiBold)
-                    Icon(Icons.Outlined.Close, "Stop searching near", tint = Ui.muted, modifier = Modifier.padding(start = 4.dp).size(26.dp).clip(CircleShape).clickable { st.near = null }.padding(5.dp))
+                    Text(tr("Within ${st.radius} km of ${if (n.me) "you" else n.label.substringBefore(",")}", "עד ${st.radius} ק״מ ${if (n.me) "ממך" else "מ" + n.label.substringBefore(",")}"), fontSize = 13.sp, color = Ui.ink, fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Outlined.Close, tr("Stop searching near", "ביטול"), tint = Ui.muted, modifier = Modifier.padding(start = 4.dp).size(26.dp).clip(CircleShape).clickable { st.near = null }.padding(5.dp))
                 }
             }
             DayStrip(st)
@@ -257,25 +257,25 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(48.dp).shadow(5.dp, CircleShape).background(Color.White, CircleShape).clip(CircleShape).clickable { goToMe() }, contentAlignment = Alignment.Center) {
-                    Icon(if (st.me != null) Icons.Filled.MyLocation else Icons.Filled.LocationSearching, "My location", tint = if (st.me != null) Ui.accent else Ui.ink, modifier = Modifier.size(24.dp))
+                    Icon(if (st.me != null) Icons.Filled.MyLocation else Icons.Filled.LocationSearching, tr("My location", "המיקום שלי"), tint = if (st.me != null) Ui.accent else Ui.ink, modifier = Modifier.size(24.dp))
                 }
-                Fab(onClick = { st.panel = "chat" }, white = false) { Icon(Icons.Filled.Add, "Add with AI", tint = Color.White, modifier = Modifier.size(30.dp)) }
+                Fab(onClick = { st.panel = "chat" }, white = false) { Icon(Icons.Filled.Add, tr("Add with AI", "הוספה עם AI"), tint = Color.White, modifier = Modifier.size(30.dp)) }
             }
         }
 
         Sheet(st.panel == "menu", { st.panel = null }) { CategoryTiles(st) }
         Sheet(st.panel == "near", { st.panel = null }, keyboard = true) { NearPanel(st, onMe = { nearMe() }, onPick = { st.near = it; st.panel = null }) }
         Sheet(st.panel == "detail", { st.panel = null }) { st.detail?.let { e -> DetailCard(e, onDelete = {
-            if (st.key.isBlank()) { toast(ctx, "Add the GitHub key in Settings first"); return@DetailCard }
-            st.panel = null; toast(ctx, "Deleting…")
+            if (st.key.isBlank()) { toast(ctx, tr("Add the GitHub key in Settings first", "קודם הוסיפו את מפתח GitHub בהגדרות")); return@DetailCard }
+            st.panel = null; toast(ctx, tr("Deleting…", "מוחק…"))
             scope.launch {
                 runCatching { RepoEvents.apply(st.key, emptyList(), listOf(e.id)) }
-                    .onSuccess { list -> st.events = list.filter { it.lat != null && it.lng != null }; EventsRepo.store(ctx, list); toast(ctx, "Deleted") }
-                    .onFailure { toast(ctx, it.message ?: "Couldn't delete") }
+                    .onSuccess { list -> st.events = list.filter { it.lat != null && it.lng != null }; EventsRepo.store(ctx, list); toast(ctx, tr("Deleted", "נמחק")) }
+                    .onFailure { toast(ctx, it.message ?: tr("Couldn't delete", "המחיקה נכשלה")) }
             }
         }) } }
         Sheet(st.panel == "settings", { st.panel = null }, tall = true) { SettingsPanel(st, onRefresh = {
-            scope.launch { EventsRepo.fetch(ctx)?.let { st.events = it; toast(ctx, "Events updated") } ?: toast(ctx, "Couldn't reach the site") }
+            scope.launch { EventsRepo.fetch(ctx)?.let { st.events = it; toast(ctx, tr("Events updated", "האירועים עודכנו")) } ?: toast(ctx, tr("Couldn't reach the site", "אין חיבור לאתר")) }
         }) }
         Sheet(st.panel == "chat", { st.panel = null }, tall = true, keyboard = true) {
             ChatPanel(st, onShow = { card ->
@@ -324,17 +324,17 @@ private fun Header(st: AppState) {
             Icon(Icons.Outlined.Search, null, tint = Ui.muted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Box(Modifier.weight(1f)) {
-                if (st.q.isEmpty()) Text("Search", color = Ui.muted, fontSize = 15.sp)
+                if (st.q.isEmpty()) Text(tr("Search", "חיפוש"), color = Ui.muted, fontSize = 15.sp)
                 BasicTextField(st.q, { st.q = it }, singleLine = true, textStyle = TextStyle(fontSize = 15.sp, color = Ui.ink), modifier = Modifier.fillMaxWidth())
             }
-            if (st.q.isNotEmpty()) Icon(Icons.Outlined.Close, "Clear", tint = Ui.muted, modifier = Modifier.size(18.dp).clickable { st.q = "" })
+            if (st.q.isNotEmpty()) Icon(Icons.Outlined.Close, tr("Clear", "ניקוי"), tint = Ui.muted, modifier = Modifier.size(18.dp).clickable { st.q = "" })
             Spacer(Modifier.width(6.dp))
-            Icon(Icons.Outlined.Place, "Search near", tint = if (st.near != null) Ui.accent else Ui.muted,
+            Icon(Icons.Outlined.Place, tr("Search near", "חיפוש לפי מקום"), tint = if (st.near != null) Ui.accent else Ui.muted,
                 modifier = Modifier.size(30.dp).clip(CircleShape).clickable { st.panel = "near" }.padding(5.dp))
         }
         Spacer(Modifier.width(4.dp))
         Box(Modifier.size(44.dp).clip(CircleShape).clickable { st.panel = "settings" }, contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Settings, "Settings", tint = Ui.ink, modifier = Modifier.size(24.dp))
+            Icon(Icons.Outlined.Settings, tr("Settings", "הגדרות"), tint = Ui.ink, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -354,9 +354,9 @@ private fun DayStrip(st: AppState) {
                     .clip(RoundedCornerShape(18.dp)).clickable { st.tapDay(i) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                Text(if (i == 0) "Today" else d.format(wd), fontSize = 11.sp, color = Ui.dayMuted, fontWeight = FontWeight.SemiBold)
+                Text(if (i == 0) tr("Today", "היום") else dayName(d), fontSize = 11.sp, color = Ui.dayMuted, fontWeight = FontWeight.SemiBold)
                 Text(d.dayOfMonth.toString(), fontSize = 22.sp, color = Ui.dayText, fontWeight = FontWeight.Bold)
-                Text(d.format(mo), fontSize = 11.sp, color = Ui.dayMuted)
+                Text(monthName(d), fontSize = 11.sp, color = Ui.dayMuted)
                 Box(Modifier.padding(top = 3.dp).size(5.dp).background(if (st.hasEventsOn(i)) Ui.accent else Color.Transparent, CircleShape))
             }
         }
@@ -371,8 +371,8 @@ fun EventRow(e: Event, km: Double? = null, onClick: () -> Unit) {
         IconDot(e.cat, 34.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(e.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ui.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(if (e.isPlace) "Ongoing" else whenText(e), e.city, km?.let { if (it < 1) "${(it * 1000).toInt()} m" else "%.1f km".format(it) }).joinToString(" · "), fontSize = 13.sp, color = Ui.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(e.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ui.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(if (e.isPlace) tr("Ongoing", "פתוח תמיד") else whenText(e), e.city, km?.let { if (it < 1) "${(it * 1000).toInt()} " + tr("m", "מ׳") else "%.1f ".format(it) + tr("km", "ק״מ") }).joinToString(" · "), fontSize = 13.sp, color = Ui.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

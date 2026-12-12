@@ -43,21 +43,21 @@ data class Event(
 @Serializable
 data class EventsFile(val updated: String? = null, val events: List<Event> = emptyList())
 
-class Category(val label: String)
+class Category(private val en: String, private val he: String) { val label get() = tr(en, he) }
 
 val CATEGORIES = linkedMapOf(
-    "food" to Category("Food & drink"),
-    "music" to Category("Music"),
-    "theater" to Category("Theater & comedy"),
-    "art" to Category("Art & museums"),
-    "nature" to Category("Nature & hikes"),
-    "family" to Category("Kids & family"),
-    "nightlife" to Category("Nightlife"),
-    "sport" to Category("Sport"),
-    "festival" to Category("Festivals & markets"),
-    "lecture" to Category("Talks & workshops"),
-    "tour" to Category("Tours & trips"),
-    "other" to Category("Other"),
+    "food" to Category("Food & drink", "אוכל ושתייה"),
+    "music" to Category("Music", "מוזיקה"),
+    "theater" to Category("Theater & comedy", "תיאטרון וסטנדאפ"),
+    "art" to Category("Art & museums", "אמנות ומוזיאונים"),
+    "nature" to Category("Nature & hikes", "טבע וטיולים"),
+    "family" to Category("Kids & family", "ילדים ומשפחה"),
+    "nightlife" to Category("Nightlife", "חיי לילה"),
+    "sport" to Category("Sport", "ספורט"),
+    "festival" to Category("Festivals & markets", "פסטיבלים ושווקים"),
+    "lecture" to Category("Workshops & talks", "סדנאות והרצאות"),
+    "tour" to Category("Tours & trips", "סיורים"),
+    "other" to Category("Other", "אחר"),
 )
 
 /** Map looks (Settings → Map style). Boundary, place-name and POI layers are never drawn in any of them. */

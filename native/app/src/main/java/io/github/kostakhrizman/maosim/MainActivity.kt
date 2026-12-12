@@ -8,6 +8,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 
 class MainActivity : ComponentActivity() {
     private var state: AppState? = null
@@ -16,9 +19,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val prefs = Prefs(this)
+        Lang.he = prefs.he
         setContent {
             val st = remember { AppState(prefs, EventsRepo.cached(this)).also { state = it; shared(intent, it) } }
-            MaterialTheme(colorScheme = lightColorScheme(primary = Ui.accent)) { WhatsNextApp(st) }
+            MaterialTheme(colorScheme = lightColorScheme(primary = Ui.accent)) {
+                CompositionLocalProvider(LocalLayoutDirection provides if (Lang.he) LayoutDirection.Rtl else LayoutDirection.Ltr) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content, textAlign = if (Lang.he) androidx.compose.ui.text.style.TextAlign.Right else androidx.compose.ui.text.style.TextAlign.Left)) { WhatsNextApp(st) } }
+            }
         }
     }
 
