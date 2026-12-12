@@ -38,19 +38,21 @@ object Updater {
         val dir = File(c.cacheDir, "update").apply { mkdirs() }
         val f = File(dir, "app.apk"); val tmp = File(dir, "app.part")
         val h = URL(SITE + name(c) + ".apk?t=" + System.currentTimeMillis()).openConnection() as HttpURLConnection
-        h.connectTimeout = 15000; h.readTimeout = 30000; h.useCaches = false
+        h.connectTimeout = 15000; h.readTimeout = 60000; h.useCaches = false
+        h.setRequestProperty("Accept-Encoding", "identity")
         try {
+            if (h.responseCode != 200) throw java.io.IOException("site answered " + h.responseCode)
             val total = h.contentLengthLong.takeIf { it > 0 }
             h.inputStream.use { input -> tmp.outputStream().use { out ->
-                val buf = ByteArray(64 * 1024); var got = 0L
+                val buf = ByteArray(64 * 1024); var got = 0L; var shown = -1
                 while (true) {
                     val n = input.read(buf); if (n < 0) break
                     out.write(buf, 0, n); got += n
-                    if (total != null) progress(got.toFloat() / total)
+                    if (total != null) { val pc = (got * 100 / total).toInt(); if (pc != shown) { shown = pc; progress(pc / 100f) } }
                 }
             } }
         } finally { h.disconnect() }
-        f.delete(); tmp.renameTo(f); f
+        f.delete(); if (!tmp.renameTo(f)) throw java.io.IOException("couldn't save the file"); f
     }
 
     fun mayInstall(c: Context): Boolean {

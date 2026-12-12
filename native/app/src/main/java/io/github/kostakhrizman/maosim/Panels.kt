@@ -125,9 +125,9 @@ fun SettingsPanel(st: AppState, onRefresh: () -> Unit) {
             if (!Updater.mayInstall(ctx)) { toast(ctx, "Allow installs from What's Next, then tap Update again"); return@Row1 }
             scope.launch {
                 progress = 0f
-                runCatching { Updater.download(ctx) { progress = it } }
+                runCatching { Updater.download(ctx) { p -> scope.launch { progress = p } } }
                     .onSuccess { progress = null; Updater.install(ctx, it) }
-                    .onFailure { progress = null; upd = "Download failed, try again" }
+                    .onFailure { progress = null; upd = "Download failed (${it.javaClass.simpleName}: ${it.message ?: ""}). Try again" }
             }
         }
         progress?.let { LinearProgressIndicator(progress = { it }, Modifier.fillMaxWidth().padding(bottom = 6.dp), color = Ui.accent) }
