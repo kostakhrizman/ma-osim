@@ -73,5 +73,20 @@ window.EVENTS = [
     "lat": 32.02766,
     "lng": 34.7807,
     "added": "2026-12-12"
+  },
+  {
+    "id": "mount-carmila",
+    "kind": "place",
+    "category": "nature",
+    "title": "Mount Carmila",
+    "title_he": "הר כרמילה",
+    "venue": "Mount Carmila, Martyrs Forest",
+    "city": "Beit Meir",
+    "price": "0",
+    "url": "https://he.wikipedia.org/wiki/%D7%94%D7%A8_%D7%9B%D7%A8%D7%9E%D7%99%D7%9C%D7%94",
+    "description": "A scenic 599-meter peak situated in the western Jerusalem Mountains within the Martyrs Forest (Yaar HaKedoshim). The hiking trail ascends through Mediterranean woodland and pine groves, offering panoramic views over Nahal Kisalon and the coastal plain.",
+    "lat": 31.7847,
+    "lng": 35.0353,
+    "added": "2026-12-12"
   }
 ];
