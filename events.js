@@ -41,5 +41,21 @@ window.EVENTS = [
     "lat": 32.058316,
     "lng": 34.780101,
     "added": "2026-12-12"
+  },
+  {
+    "id": "kimiko-haifa",
+    "kind": "place",
+    "category": "food",
+    "title": "Kimiko",
+    "title_he": "קימיקו",
+    "time": "Tue-Fri 19:00-22:30 (by reservation)",
+    "venue": "Khatib 4",
+    "city": "Haifa",
+    "phone": "050-6852860",
+    "url": "https://www.google.com/gasearch?hl=he-IL&cs=1&q=%D7%A7%D7%99%D7%9E%D7%A7%D7%95%20%D7%97%D7%99%D7%A4%D7%94&gs_ssp=eJwBTQCy_woNL2cvMTF5NHJkcGh6cTABOiUweDE1MWRiYjg3MTRmYWViNzE6MHg0MGM4OTU1ZWViOTFlMzE0ShPXp9eZ157Xp9eVINeX15nXpNeUgzgc6w&source=px.sh%2Fx%2Fgs%2Fm8%2F4#ebo=0",
+    "description": "An intimate Japanese sushi bar by chef Kobi Shanan in downtown Haifa, focusing on high-end nigiri, sashimi, and temaki made with pristine fresh fish. Guests enjoy a minimalist design with bar seating directly overlooking the chef's precise preparation.",
+    "lat": 32.81694,
+    "lng": 34.99966,
+    "added": "2026-12-12"
   }
 ];
