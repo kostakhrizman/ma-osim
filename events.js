@@ -7,6 +7,7 @@
 //   category  one of the keys in CATEGORIES (app.js)
 //   start/end ISO dates "YYYY-MM-DD" (events only; end optional for one-day events)
 //   time      free text, e.g. "20:30" or "Thu 09:00-12:00"
+//   start_time/end_time  "HH:MM" when a clear start (and end) time is known; used for Google Calendar
 //   venue, city, lat, lng
 //   price, phone, url, description, added (date Claude added it)
 window.EVENTS = [
@@ -21,8 +22,8 @@ window.EVENTS = [
     time: "Thu 09:00–12:00 (hours on the page conflict, check before going)",
     venue: "Logos Hotel",
     city: "Yad HaShmona",
-    lat: 31.7967,
-    lng: 35.0936,
+    lat: 31.8096,
+    lng: 35.0898,
     price: null,
     phone: "050-995-4040",
     url: "https://ontopo.com/he/il/page/53664487",

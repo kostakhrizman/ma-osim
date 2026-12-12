@@ -39,9 +39,11 @@ filtered by date (floating day cards) and category (round button, bottom left).
 ## Adding events from links
 1. Fetch each link and read it. Many Israeli sites (ontopo, eventer, tickchak, leaan, Facebook events) are in Hebrew.
 2. Extract: title (English) + title_he, kind ("event" if it has specific dates, "place" if it is an ongoing venue/restaurant),
-   category (one key from CATEGORIES in app.js), start/end (YYYY-MM-DD), time, venue, city, price, phone, url,
+   category (one key from CATEGORIES in app.js), start/end (YYYY-MM-DD), time (free text), start_time/end_time ("HH:MM",
+   when clear; used by the Google Calendar button), venue, city, price, phone, url,
    a 1–2 sentence description in your own words.
-3. Geocode the venue/city to lat/lng (accurate to the village/neighbourhood at least).
+3. Geocode to the EXACT venue (its own site, Waze/Google Maps listing), not the town centre. The app offers Waze and
+   Google Maps navigation to lat/lng, so a wrong point sends the owner to the wrong place.
 4. Append an object to `window.EVENTS` in `events.js`. Unique kebab-case id. Set `added` to today's date.
    Use the clean URL (drop fbclid, utm_*).
 5. Unknown field → null; ambiguous dates or hours → say so in `time` and tell the user.

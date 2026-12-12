@@ -142,6 +142,56 @@ const applyPin = () => document.documentElement.style.setProperty("--pin", PIN_C
 applyPin();
 const pinHtml = (k, place) => `<div class="pin ${place ? "place" : ""}"><span>${iconSvg(k, 15)}</span></div>`;
 
+// ---------- Google Calendar (opens a prefilled event; you pick the reminder there) ----------
+const CAL_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>';
+function gcalUrl(e) {
+  const d = s => s.replace(/-/g, "");
+  const next = s => { const x = new Date(s + "T00:00"); x.setDate(x.getDate() + 1); return iso(x); };
+  const t = s => (s || "").replace(":", "") + "00";
+  const end = e.end || e.start;
+  let dates;
+  if (e.start_time) {
+    const endTime = e.end_time || (String(+e.start_time.slice(0, 2) + 2).padStart(2, "0") + e.start_time.slice(2));
+    dates = `${d(e.start)}T${t(e.start_time)}/${d(e.end_time || end === e.start ? end : e.start)}T${t(endTime)}`;
+  } else dates = `${d(e.start)}/${d(next(end))}`;
+  const p = new URLSearchParams({ action: "TEMPLATE", text: e.title || e.title_he || "Event", dates, ctz: "Asia/Jerusalem",
+    details: [e.title_he, e.time, e.description, e.url].filter(Boolean).join("\n"), location: [e.venue, e.city].filter(Boolean).join(", ") });
+  return "https://calendar.google.com/calendar/render?" + p.toString();
+}
+
+// ---------- navigate (Waze / Google Maps) + calendar buttons ----------
+const wazeUrl = (lat, lng) => `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
+const gmapsUrl = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+function actionsHtml(e) {
+  const b = [];
+  if (typeof e.lat === "number") {
+    b.push(`<a class="calbtn" href="${wazeUrl(e.lat, e.lng)}" target="_blank" rel="noopener">Waze</a>`);
+    b.push(`<a class="calbtn" href="${gmapsUrl(e.lat, e.lng)}" target="_blank" rel="noopener">Google Maps</a>`);
+  }
+  if (e.start) b.push(`<a class="calbtn" href="${esc(gcalUrl(e))}" target="_blank" rel="noopener">${CAL_ICON} Calendar</a>`);
+  return b.length ? `<div class="popacts">${b.join("")}</div>` : "";
+}
+
+// ---------- event card (slides up from the bottom) ----------
+function openDetail(e) {
+  if (!e) return;
+  const k = CATEGORIES[e.category] ? e.category : "other";
+  const rows = [["When", (e.start ? whenText(e) : e.when || "Ongoing") + (e.time ? ` · ${e.time}` : e.start_time ? ` · ${e.start_time}` : "")],
+    ["Where", [e.venue, e.city].filter(Boolean).join(", ")], ["Price", e.price], ["Phone", e.phone]].filter(r => r[1]);
+  const nav = typeof e.lat === "number";
+  $("evbody").innerHTML = `
+    <div class="evhd"><span class="ci big">${iconSvg(k, 16)}</span><div><div class="cat">${esc(CATEGORIES[k].label)}</div></div></div>
+    <h3>${esc(e.title)}</h3>${e.title_he ? `<div class="he" dir="rtl">${esc(e.title_he)}</div>` : ""}
+    <div class="info">${rows.map(([a, b]) => `<div><span>${a}</span><span>${a === "Phone" ? `<a href="tel:${esc(b.replace(/[^\d+]/g, ""))}">${esc(b)}</a>` : esc(b)}</span></div>`).join("")}</div>
+    ${e.description ? `<div class="desc">${esc(e.description)}</div>` : ""}
+    <div class="big3">
+      ${nav ? `<a href="${wazeUrl(e.lat, e.lng)}" target="_blank" rel="noopener">Waze</a><a href="${gmapsUrl(e.lat, e.lng)}" target="_blank" rel="noopener">Google Maps</a>` : ""}
+      ${e.start ? `<a class="wide" href="${esc(gcalUrl(e))}" target="_blank" rel="noopener">${CAL_ICON} Add to Google Calendar</a>` : ""}
+    </div>
+    ${e.url ? `<a class="src" href="${esc(e.url)}" target="_blank" rel="noopener">Open original page ↗</a>` : ""}`;
+  openPanel("detail");
+}
+
 // ---------- events ----------
 const EVENTS = (window.EVENTS || []).filter(e => typeof e.lat === "number" && typeof e.lng === "number");
 const eventLayer = L.layerGroup().addTo(map);
@@ -156,9 +206,10 @@ EVENTS.forEach(e => {
     <div class="pop-t">${esc(e.title)}</div>${e.title_he ? `<div class="pop-he" dir="rtl">${esc(e.title_he)}</div>` : ""}
     ${rows.map(([k, v]) => `<div class="pop-row"><span>${k}:</span> ${esc(v)}</div>`).join("")}
     ${e.description ? `<div class="pop-row">${esc(e.description)}</div>` : ""}
-    ${e.url ? `<div class="pop-row"><a href="${esc(e.url)}" target="_blank" rel="noopener">Open original page ↗</a></div>` : ""}</div>`;
-  const m = L.marker([e.lat, e.lng], { icon, title: e.title }).bindPopup(html, { maxWidth: 290, autoPanPaddingTopLeft: [10, 200], autoPanPaddingBottomRight: [10, 220] });
-  m.on("click", () => highlight(e.id));
+    ${e.url ? `<div class="pop-row"><a href="${esc(e.url)}" target="_blank" rel="noopener">Open original page ↗</a></div>` : ""}
+    ${actionsHtml(e)}</div>`;
+  const m = L.marker([e.lat, e.lng], { icon, title: e.title });
+  m.on("click", () => { highlight(e.id); openDetail(e); });
   markers.set(e.id, m);
 });
 
@@ -251,18 +302,20 @@ function openCard(el) {
   const m = markers.get(el.dataset.id); if (!m) return;
   setSheet(false);
   map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 13), { duration: 0.7 });
-  map.once("moveend", () => m.openPopup());
+  map.once("moveend", () => openDetail(EVENTS.find(x => x.id === el.dataset.id)));
   highlight(el.dataset.id);
 }
 $("list").addEventListener("click", ev => { const c = ev.target.closest(".card"); if (c) openCard(c); });
 $("list").addEventListener("keydown", ev => { const c = ev.target.closest(".card"); if (c && ev.key === "Enter") openCard(c); });
 
-let sheetOpen = false;
-function setSheet(open) {
+let sheetOpen = false, sheetShown = null;
+function applySheet() {
   if (innerWidth >= 900) return;
-  sheetOpen = open;
-  document.documentElement.style.setProperty("--sheet", open ? "70vh" : "190px");
+  document.documentElement.style.setProperty("--sheet", !sheetShown ? "0px" : sheetOpen ? "70vh" : "190px");
+  document.body.classList.toggle("nosheet", !sheetShown);
 }
+function setSheet(open) { sheetOpen = open; applySheet(); }
+function setSheetMode(shown) { if (shown !== sheetShown) { sheetShown = shown; if (!shown) sheetOpen = false; applySheet(); } }
 $("grab").addEventListener("click", () => setSheet(!sheetOpen));
 $("q").addEventListener("input", ev => { state.q = ev.target.value.trim(); render(); });
 
@@ -325,6 +378,7 @@ function renderChat() {
     rs.forEach(r => {
       html += `<div class="bot">${linkify(r.text || "")}${(r.cards || []).map(cardHtml).join("")}`;
       const btns = [...(r.cards || []).filter(k => typeof k.lat === "number").map((k, i) => `<button data-show="${r.to}:${i}">Show on map</button>`),
+                    ...(r.cards || []).filter(k => k.start).map(k => `<a class="calbtn" href="${esc(gcalUrl(Object.assign({ title: k.title, city: k.city }, markers.has(k.id) ? EVENTS.find(x => x.id === k.id) : {}, k)))}" target="_blank" rel="noopener">${CAL_ICON} Add to Google Calendar</a>`),
                     ...(r.options || []).map(o => `<button class="ok" data-say="${esc(o)}">${esc(o)}</button>`)];
       if (btns.length) html += `<div class="acts">${btns.join("")}</div>`;
       html += `</div>`;
@@ -379,10 +433,10 @@ $("msgs").addEventListener("click", ev => {
   if (!mk) {   // just added: the site may not have the new events.js yet
     const cat = CATEGORIES[c.category] || CATEGORIES.other;
     mk = L.marker([c.lat, c.lng], { icon: L.divIcon({ className: "", html: pinHtml(CATEGORIES[c.category] ? c.category : "other"), iconSize: [32, 32], iconAnchor: [16, 34], popupAnchor: [0, -32] }) })
-      .bindPopup(`<div class="pop"><div class="pop-cat">${esc(cat.label)}</div><div class="pop-t">${esc(c.title)}</div><div class="pop-row">${esc([c.when, c.city].filter(Boolean).join(" · "))}</div></div>`).addTo(map);
+      .on("click", () => openDetail(c)).addTo(map);
   }
   map.flyTo([c.lat, c.lng], 13, { duration: 0.7 });
-  map.once("moveend", () => mk.openPopup());
+  map.once("moveend", () => openDetail(EVENTS.find(x => x.id === c.id) || c));
 });
 
 // ---------- settings ----------
@@ -450,11 +504,22 @@ function locate() {
 if (state.locate) locate();
 
 // ---------- render ----------
+// No date picked: all upcoming pins, no bottom panel. Date picked: pins for that date (and ongoing places)
+// are highlighted, the rest fade, and the panel rises with the list.
 function render() {
-  const items = visible();
+  const items = visible(), hit = new Set(items.map(e => e.id));
+  const focus = state.a !== null || !!state.q;
   eventLayer.clearLayers();
-  items.forEach(e => eventLayer.addLayer(markers.get(e.id)));
+  const shown = focus ? EVENTS.filter(e => state.cats.has(catOf(e)) && (hit.has(e.id) || !e.start || (e.end || e.start) >= todayIso || state.past)) : items;
+  shown.forEach(e => {
+    const m = markers.get(e.id), on = !focus || hit.has(e.id);
+    eventLayer.addLayer(m);
+    m.setZIndexOffset(on && focus ? 1000 : 0);
+    const el = m.getElement();
+    if (el) { el.classList.toggle("hit", focus && on); el.classList.toggle("dim", !on); }
+  });
   paintDays(); renderMenu(); renderList(items);
+  setSheetMode(focus);
 }
 buildDays();
 render();

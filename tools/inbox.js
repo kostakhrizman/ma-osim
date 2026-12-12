@@ -49,10 +49,13 @@ For EACH message:
 2. For links: fetch the page (WebFetch) and read it. Many sites are in Hebrew. If a page can't be read, use what the
    owner wrote, and WebSearch if useful. For text only: use the text, plus WebSearch to find the venue/location.
 3. Add or edit entries in events.js following the CLAUDE.md workflow (fields, categories from app.js, geocoding,
-   clean URLs, "added": "${today}"). Keep events.js valid JavaScript: window.EVENTS = [ ... ];
+   clean URLs, "added": "${today}"). When a clear time is known also set start_time / end_time as "HH:MM".
+   Place the pin on the exact venue (find its real coordinates, e.g. from the venue's own site or map listing),
+   not just the town centre. Keep events.js valid JavaScript: window.EVENTS = [ ... ];
 4. Append ONE reply object per message to the "replies" array in chat.json (keep existing replies; valid JSON):
    { "to": <message id as a number>, "at": "<ISO time now>", "text": "<short, friendly reply>",
-     "cards": [ { "id", "title", "category", "city", "when", "lat", "lng" } for each item added or changed ],
+     "cards": [ { "id", "title", "category", "city", "when", "lat", "lng", "start", "end", "start_time", "end_time", "venue" }
+                for each item added or changed; copy start/end/start_time/end_time/venue from the event (omit unknown ones) ],
      "options": [ optional quick-reply buttons, max 3, e.g. "Keep", "Remove" when you need a decision ] }
    "when" is short, like "Thu 17 Dec, 20:00", "17–20 Dec" or "Ongoing".
    Reply in the language the owner wrote in. If something is unclear (dates, hours, location), add it with your
