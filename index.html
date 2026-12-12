@@ -17,7 +17,7 @@
   :root {
     --ink: #1d2a30; --muted: #6b7a80; --line: #e3e8ea; --accent: #1a6fe0;
     --land: #f7f4ee; --font: "Rubik", "Segoe UI", system-ui, sans-serif;
-    --sheet: 190px; color-scheme: light;
+    --sheet: 190px; --pin: #3d454b; color-scheme: light;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; margin: 0; }
@@ -55,12 +55,12 @@
   .fab, .add { position: fixed; z-index: 1001; bottom: calc(var(--sheet) + 16px); width: 58px; height: 58px; border-radius: 50%;
                display: grid; place-items: center; transition: bottom .25s ease; }
   .fab { left: 16px; background: #fff; box-shadow: 0 4px 14px rgba(20,40,50,.25); }
-  .fab .ic { display: grid; grid-template-columns: 10px 10px; gap: 4px; }
-  .fab .ic i { width: 10px; height: 10px; border-radius: 50%; }
+  .fab .ic { display: grid; grid-template-columns: 12px 12px; gap: 5px; color: var(--pin); }
+  .fab .ic i { width: 12px; height: 12px; display: grid; place-items: center; }
   .badge { position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--accent);
            color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; border: 2px solid #fff; }
   .add { right: 16px; background: var(--accent); box-shadow: 0 4px 14px rgba(26,111,224,.45); color: #fff; font-size: 34px; line-height: 1; }
-  .catsopen .fab { background: var(--accent); } .catsopen .fab .ic i { background: #fff !important; }
+  .catsopen .fab { background: var(--accent); } .catsopen .fab .ic { color: #fff; }
 
   .menu { position: fixed; z-index: 1001; left: 16px; bottom: calc(var(--sheet) + 84px); width: 240px; max-height: 60vh; overflow-y: auto;
           background: #fff; border-radius: 18px; box-shadow: 0 8px 28px rgba(20,40,50,.25); padding: 8px; display: none; }
@@ -69,7 +69,8 @@
   .mh button { color: var(--accent); text-transform: none; letter-spacing: 0; font-size: 12.5px; }
   .mi { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; font-size: 14.5px; text-align: left; }
   .mi:active { background: #f2f5f6; }
-  .mi i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: none; }
+  .ci { width: 24px; height: 24px; border-radius: 50%; background: var(--pin); display: grid; place-items: center; flex: none; }
+  .ci.sq { border-radius: 7px; } .ci.big { width: 32px; height: 32px; }
   .mi .n { color: var(--muted); font-size: 12px; }
   .mi .ck { margin-left: auto; width: 20px; height: 20px; border-radius: 6px; border: 2px solid #c9d1d4; flex: none; }
   .mi.on .ck { background: var(--accent); border-color: var(--accent); }
@@ -84,11 +85,11 @@
   .grab::before { content: ""; width: 40px; height: 5px; border-radius: 3px; background: #d5dbde; }
   .count { font-size: 14px; color: var(--muted); } .count b { color: var(--ink); }
   .list { overflow-y: auto; flex: 1; padding: 0 10px 12px; -webkit-overflow-scrolling: touch; }
-  .card { display: grid; grid-template-columns: 4px 1fr; gap: 12px; padding: 10px 6px; border-radius: 12px; cursor: pointer; border-bottom: 1px solid var(--line); }
+  .card { display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: start; padding: 10px 6px; border-radius: 12px; cursor: pointer; border-bottom: 1px solid var(--line); }
   .card:last-child { border-bottom: 0; }
   .card.active { background: #f1f6fd; }
   .card > div { min-width: 0; overflow-wrap: anywhere; }
-  .stripe { border-radius: 2px; background: var(--c); }
+
   .t { font-weight: 500; font-size: 15px; line-height: 1.3; } .he { font-size: 13px; color: var(--muted); margin-top: 2px; }
   .meta { font-size: 12.5px; color: var(--muted); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
   .when { color: var(--accent); font-weight: 500; }
@@ -115,8 +116,8 @@
   .me.pending { opacity: .6; }
   .me a { color: #fff; }
   .bot { align-self: flex-start; background: #f1f3f5; border-bottom-left-radius: 6px; }
-  .found { margin-top: 8px; background: #fff; border-radius: 14px; padding: 10px 12px; display: grid; grid-template-columns: 4px 1fr; gap: 10px; border: 1px solid var(--line); white-space: normal; }
-  .found .st { background: var(--c); border-radius: 2px; }
+  .found { margin-top: 8px; background: #fff; border-radius: 14px; padding: 10px 12px; display: grid; grid-template-columns: 32px 1fr; align-items: center; gap: 10px; border: 1px solid var(--line); white-space: normal; }
+
   .found .t { font-weight: 500; font-size: 14px; } .found .m { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
   .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; white-space: normal; }
   .acts button { padding: 7px 12px; border-radius: 999px; font-size: 13px; background: #fff; border: 1px solid var(--line); }
@@ -145,6 +146,8 @@
   .sw { flex: 1; border-radius: 14px; border: 2px solid var(--line); padding: 6px; text-align: center; font-size: 12px; color: var(--muted); }
   .sw div { height: 48px; border-radius: 9px; margin-bottom: 5px; }
   .sw.on { border-color: var(--accent); color: var(--ink); }
+  .sw .pinsw { display: flex; align-items: center; justify-content: center; gap: 4px; background: #f6f7f8; }
+  .pinsw span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
   .tog { width: 46px; height: 28px; border-radius: 14px; background: #d3d9dc; position: relative; flex: none; transition: background .15s; }
   .tog::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
   .tog.on { background: var(--accent); } .tog.on::after { left: 21px; }
@@ -157,9 +160,11 @@
   .ver { text-align: center; font-size: 12px; color: #9aa5aa; padding: 16px; }
 
   /* ---------- map bits ---------- */
-  .pin { width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
-         background: var(--c); border: 2.5px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
-  .pin.place { border-radius: 8px; transform: none; width: 22px; height: 22px; }
+  .pin { position: relative; width: 32px; height: 32px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+         background: var(--pin); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+  .pin > span { position: absolute; inset: 0; display: grid; place-items: center; transform: rotate(45deg); }
+  .pin.place { border-radius: 9px; transform: none; width: 30px; height: 30px; }
+  .pin.place > span { transform: none; }
   .city { background: none; border: 0; box-shadow: none; padding: 0; color: var(--lc, #2c3a40); font: 500 13px var(--font);
           text-shadow: 0 0 2px var(--lh, #fff), 0 0 4px var(--lh, #fff), 0 0 6px var(--lh, #fff); }
   .city.minor { font-size: 11.5px; font-weight: 400; opacity: .85; }
@@ -170,7 +175,7 @@
   .leaflet-bottom { bottom: var(--sheet); }
   .leaflet-popup-content-wrapper { border-radius: 16px; }
   .leaflet-popup-content { margin: 12px 14px; font: 13.5px/1.45 var(--font); min-width: 210px; }
-  .pop-cat { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--c); font-weight: 700; }
+  .pop-cat { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--pin); font-weight: 700; }
   .pop-t { font-size: 16px; font-weight: 700; margin: 2px 0; } .pop-he { color: var(--muted); }
   .pop-row { margin-top: 6px; } .pop-row span { color: var(--muted); } .pop a { color: var(--accent); font-weight: 500; }
 
@@ -229,6 +234,8 @@
       <button class="srow" id="refrow"><span class="ico">↻</span><div class="grow">Refresh events<div class="sub" id="refsub"></div></div><span class="tag">Reload</span></button>
       <div class="sec">Map style</div>
       <div class="seg" id="styles"></div>
+      <div class="sec">Pin color</div>
+      <div class="seg" id="pincolors"></div>
       <div class="sec">Show</div>
       <button class="srow" data-tog="places"><div class="grow">Ongoing places<div class="sub">Restaurants, museums, venues without a date</div></div><span class="tog"></span></button>
       <button class="srow" data-tog="past"><div class="grow">Past events</div><span class="tog"></span></button>
@@ -250,6 +257,7 @@
 <script src="https://unpkg.com/leaflet.vectorgrid@1.3.0/dist/Leaflet.VectorGrid.bundled.min.js"></script>
 <script src="geo.js"></script>
 <script src="events.js"></script>
+<script src="icons.js"></script>
 <script src="app.js"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>
 </body>

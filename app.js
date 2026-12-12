@@ -51,15 +51,15 @@ const KEYS = Object.keys(CATEGORIES);
 const catOf = e => CATEGORIES[e.category] ? e.category : "other";
 
 // ---------- state ----------
-const state = { a: null, b: null, cats: new Set(KEYS), places: true, past: false, locate: false, style: "white", q: "" };
+const state = { a: null, b: null, cats: new Set(KEYS), places: true, past: false, locate: false, style: "white", pin: "graphite", q: "" };
 try {
   const s = JSON.parse(localStorage.getItem("ma-osim") || "null");
   if (s) {
     state.cats = new Set((s.cats || KEYS).filter(k => CATEGORIES[k])); if (!state.cats.size) state.cats = new Set(KEYS);
-    state.places = s.places !== false; state.past = !!s.past; state.locate = !!s.locate; if (s.style) state.style = s.style;
+    state.places = s.places !== false; state.past = !!s.past; state.locate = !!s.locate; if (s.style) state.style = s.style; if (s.pin) state.pin = s.pin;
   }
 } catch (_) {}
-const save = () => { try { localStorage.setItem("ma-osim", JSON.stringify({ cats: [...state.cats], places: state.places, past: state.past, locate: state.locate, style: state.style })); } catch (_) {} };
+const save = () => { try { localStorage.setItem("ma-osim", JSON.stringify({ cats: [...state.cats], places: state.places, past: state.past, locate: state.locate, style: state.style, pin: state.pin })); } catch (_) {} };
 
 // App version: the Android app opens the site with ?app=N
 const qs = new URLSearchParams(location.search);
@@ -135,17 +135,24 @@ function updateCityLabels() {
 }
 map.on("zoomend", updateCityLabels);
 
+// ---------- pins: one color for all, an icon per category ----------
+const PIN_COLORS = { graphite: { label: "Graphite", color: "#3d454b" }, red: { label: "Gray-red", color: "#a0464a" }, slate: { label: "Slate blue", color: "#3f5f86" } };
+if (!PIN_COLORS[state.pin]) state.pin = "graphite";
+const applyPin = () => document.documentElement.style.setProperty("--pin", PIN_COLORS[state.pin].color);
+applyPin();
+const pinHtml = (k, place) => `<div class="pin ${place ? "place" : ""}"><span>${iconSvg(k, 15)}</span></div>`;
+
 // ---------- events ----------
 const EVENTS = (window.EVENTS || []).filter(e => typeof e.lat === "number" && typeof e.lng === "number");
 const eventLayer = L.layerGroup().addTo(map);
 const markers = new Map();
 EVENTS.forEach(e => {
   const c = CATEGORIES[catOf(e)];
-  const icon = L.divIcon({ className: "", html: `<div class="pin ${e.kind === "place" ? "place" : ""}" style="--c:${c.color}"></div>`,
-    iconSize: [26, 26], iconAnchor: [13, 26], popupAnchor: [0, -26] });
+  const icon = L.divIcon({ className: "", html: `${pinHtml(catOf(e), e.kind === "place")}`,
+    iconSize: [32, 32], iconAnchor: [16, 34], popupAnchor: [0, -32] });
   const rows = [["When", whenText(e) + (e.time ? ` · ${e.time}` : "")], ["Where", [e.venue, e.city].filter(Boolean).join(", ")],
     ["Price", e.price], ["Phone", e.phone]].filter(r => r[1]);
-  const html = `<div class="pop" style="--c:${c.color}"><div class="pop-cat">${esc(c.label)}</div>
+  const html = `<div class="pop"><div class="pop-cat">${esc(c.label)}</div>
     <div class="pop-t">${esc(e.title)}</div>${e.title_he ? `<div class="pop-he" dir="rtl">${esc(e.title_he)}</div>` : ""}
     ${rows.map(([k, v]) => `<div class="pop-row"><span>${k}:</span> ${esc(v)}</div>`).join("")}
     ${e.description ? `<div class="pop-row">${esc(e.description)}</div>` : ""}
@@ -199,11 +206,11 @@ function renderMenu() {
   EVENTS.filter(e => dateMatch(e) && textMatch(e)).forEach(e => counts[catOf(e)] = (counts[catOf(e)] || 0) + 1);
   const all = state.cats.size === KEYS.length;
   $("menu").innerHTML = `<div class="mh">Categories<button data-k="__all">${all ? "Clear" : "Select all"}</button></div>` +
-    KEYS.map(k => `<button class="mi ${state.cats.has(k) ? "on" : ""}" data-k="${k}" style="--c:${CATEGORIES[k].color}"><i></i>${CATEGORIES[k].label}` +
+    KEYS.map(k => `<button class="mi ${state.cats.has(k) ? "on" : ""}" data-k="${k}" ><span class="ci">${iconSvg(k, 12)}</span>${CATEGORIES[k].label}` +
       `${counts[k] ? ` <span class="n">${counts[k]}</span>` : ""}<span class="ck"></span></button>`).join("") +
-    `<div class="sep"></div><button class="mi ${state.places ? "on" : ""}" data-k="__places" style="--c:#2b3135"><i></i>Ongoing places<span class="ck"></span></button>`;
+    `<div class="sep"></div><button class="mi ${state.places ? "on" : ""}" data-k="__places" ><span class="ci sq">${iconSvg("other", 12)}</span>Ongoing places<span class="ck"></span></button>`;
   const on = KEYS.filter(k => state.cats.has(k));
-  $("fabic").innerHTML = (on.length ? on : KEYS).slice(0, 4).map(k => `<i style="background:${CATEGORIES[k].color}"></i>`).join("");
+  $("fabic").innerHTML = (on.length ? on : KEYS).slice(0, 4).map(k => `<i>${iconSvg(k, 11, "currentColor")}</i>`).join("");
   $("badge").textContent = state.cats.size;
 }
 $("menu").addEventListener("click", ev => {
@@ -228,8 +235,8 @@ function renderList(items) {
     return;
   }
   items.sort((x, y) => (x.start || "9999").localeCompare(y.start || "9999"));
-  $("list").innerHTML = items.map(e => `<div class="card ${e.id === activeId ? "active" : ""}" data-id="${esc(e.id)}" tabindex="0" style="--c:${CATEGORIES[catOf(e)].color}">
-    <div class="stripe"></div><div>
+  $("list").innerHTML = items.map(e => `<div class="card ${e.id === activeId ? "active" : ""}" data-id="${esc(e.id)}" tabindex="0">
+    <span class="ci big">${iconSvg(catOf(e), 15)}</span><div>
       <div class="t">${esc(e.title)}</div>${e.title_he ? `<div class="he" dir="rtl">${esc(e.title_he)}</div>` : ""}
       <div class="meta"><span class="when">${esc(whenText(e))}</span><span>${esc(e.city || "")}</span></div>
     </div></div>`).join("");
@@ -293,7 +300,7 @@ const hhmm = t => new Date(t).toLocaleString("en-GB", { weekday: "short", hour: 
 
 function cardHtml(c) {
   const cat = CATEGORIES[c.category] || CATEGORIES.other;
-  return `<div class="found" style="--c:${cat.color}"><span class="st"></span><div><div class="t">${esc(c.title)}</div>
+  return `<div class="found"><span class="ci big">${iconSvg(CATEGORIES[c.category] ? c.category : "other", 15)}</span><div><div class="t">${esc(c.title)}</div>
     <div class="m">${esc([cat.label, c.city, c.when].filter(Boolean).join(" · "))}</div></div></div>`;
 }
 function renderChat() {
@@ -371,8 +378,8 @@ $("msgs").addEventListener("click", ev => {
   let mk = markers.get(c.id);
   if (!mk) {   // just added: the site may not have the new events.js yet
     const cat = CATEGORIES[c.category] || CATEGORIES.other;
-    mk = L.marker([c.lat, c.lng], { icon: L.divIcon({ className: "", html: `<div class="pin" style="--c:${cat.color}"></div>`, iconSize: [26, 26], iconAnchor: [13, 26], popupAnchor: [0, -26] }) })
-      .bindPopup(`<div class="pop" style="--c:${cat.color}"><div class="pop-cat">${esc(cat.label)}</div><div class="pop-t">${esc(c.title)}</div><div class="pop-row">${esc([c.when, c.city].filter(Boolean).join(" · "))}</div></div>`).addTo(map);
+    mk = L.marker([c.lat, c.lng], { icon: L.divIcon({ className: "", html: pinHtml(CATEGORIES[c.category] ? c.category : "other"), iconSize: [32, 32], iconAnchor: [16, 34], popupAnchor: [0, -32] }) })
+      .bindPopup(`<div class="pop"><div class="pop-cat">${esc(cat.label)}</div><div class="pop-t">${esc(c.title)}</div><div class="pop-row">${esc([c.when, c.city].filter(Boolean).join(" · "))}</div></div>`).addTo(map);
   }
   map.flyTo([c.lat, c.lng], 13, { duration: 0.7 });
   map.once("moveend", () => mk.openPopup());
@@ -388,6 +395,7 @@ $("gear").addEventListener("click", () => openSettings(false));
 function renderSettings() {
   $("styles").innerHTML = Object.entries(MAP_STYLES).map(([k, p]) =>
     `<button class="sw ${state.style === k ? "on" : ""}" data-style="${k}"><div style="background:linear-gradient(135deg,${p.land} 38%,${p.wood} 39%,${p.wood} 50%,${p.land} 51%,${p.land} 56%,${p.mw} 57%,${p.mw} 62%,${p.water} 63%)"></div>${p.label}</button>`).join("");
+  renderPinColors();
   document.querySelectorAll("[data-tog]").forEach(el => el.querySelector(".tog").classList.toggle("on", !!state[el.dataset.tog]));
   $("keysub").textContent = KEY() ? "Connected · stays on this phone" : "Needed for Add with AI";
   $("keytag").innerHTML = KEY() ? `<span class="tag">Connected</span>` : `<span class="tag warn">Not set</span>`;
@@ -395,6 +403,14 @@ function renderSettings() {
   $("refsub").textContent = `${EVENTS.length} ${EVENTS.length === 1 ? "item" : "items"} on the map` + (latest ? ` · last added ${fmt(latest)}` : "");
   $("ver").textContent = `Ma Osim · ${APP_VERSION ? "app v" + APP_VERSION : "web version"}`;
 }
+function renderPinColors() {
+  $("pincolors").innerHTML = Object.entries(PIN_COLORS).map(([k, p]) =>
+    `<button class="sw ${state.pin === k ? "on" : ""}" data-pin="${k}"><div class="pinsw">${["food", "music", "nature"].map(i => `<span style="background:${p.color}">${iconSvg(i, 12)}</span>`).join("")}</div>${p.label}</button>`).join("");
+}
+$("pincolors").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-pin]"); if (!b) return;
+  state.pin = b.dataset.pin; save(); applyPin(); renderPinColors();
+});
 $("styles").addEventListener("click", ev => {
   const b = ev.target.closest("[data-style]"); if (!b) return;
   state.style = b.dataset.style; save(); applyStyle(); renderSettings();

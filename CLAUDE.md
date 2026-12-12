@@ -23,6 +23,8 @@ filtered by date (floating day cards) and category (round button, bottom left).
 - Design (approved): white header with a gear (Settings), white date cards with gray-black text, selected days get only a
   blue (#1a6fe0) outline, no "Any date" card. Categories menu behind the round button bottom-left; blue "+" (AI chat)
   bottom-right. Default map style is "White" (owner's choice); Warm, Colorful and Dark are in Settings.
+- Pins: ONE color for all categories (default Graphite #3d454b; Gray-red and Slate blue in Settings → Pin color), with a
+  white icon per category from icons.js. Don't go back to a color per category.
 
 ## AI chat ("+" button)
 - The app's chat posts the owner's messages as comments on the open issue titled "AI chat" (using a GitHub key the
