@@ -31,7 +31,9 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -63,8 +65,14 @@ import java.util.Locale
 // ---------------------------------------------------------------- event card
 
 @Composable
-fun DetailCard(e: Event) {
+fun DetailCard(e: Event, onDelete: (() -> Unit)? = null) {
     val ctx = LocalContext.current
+    var ask by remember { mutableStateOf(false) }
+    if (ask) AlertDialog(onDismissRequest = { ask = false },
+        title = { Text("Delete this?") },
+        text = { Text("\"${e.title}\" will be removed from the map for everyone.") },
+        confirmButton = { TextButton({ ask = false; onDelete?.invoke() }) { Text("Delete", color = Color(0xFFD93025)) } },
+        dismissButton = { TextButton({ ask = false }) { Text("Cancel") } })
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconDot(e.cat, 32.dp); Spacer(Modifier.width(10.dp))
@@ -89,6 +97,8 @@ fun DetailCard(e: Event) {
             Text("Open original page ↗", color = Ui.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                 modifier = Modifier.padding(top = 14.dp, bottom = 10.dp).clip(RoundedCornerShape(6.dp)).clickable { openUrl(ctx, u) }.padding(4.dp))
         }
+        if (onDelete != null) Text("Delete", color = Color(0xFFD93025), fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+            modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(6.dp)).clickable { ask = true }.padding(4.dp))
         Spacer(Modifier.height(8.dp))
     }
 }

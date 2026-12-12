@@ -238,7 +238,15 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
         }
 
         Sheet(st.panel == "menu", { st.panel = null }) { CategoryTiles(st) }
-        Sheet(st.panel == "detail", { st.panel = null }) { st.detail?.let { DetailCard(it) } }
+        Sheet(st.panel == "detail", { st.panel = null }) { st.detail?.let { e -> DetailCard(e, onDelete = {
+            if (st.key.isBlank()) { toast(ctx, "Add the GitHub key in Settings first"); return@DetailCard }
+            st.panel = null; toast(ctx, "Deleting…")
+            scope.launch {
+                runCatching { RepoEvents.apply(st.key, emptyList(), listOf(e.id)) }
+                    .onSuccess { list -> st.events = list.filter { it.lat != null && it.lng != null }; EventsRepo.store(ctx, list); toast(ctx, "Deleted") }
+                    .onFailure { toast(ctx, it.message ?: "Couldn't delete") }
+            }
+        }) } }
         Sheet(st.panel == "settings", { st.panel = null }, tall = true) { SettingsPanel(st, onRefresh = {
             scope.launch { EventsRepo.fetch(ctx)?.let { st.events = it; toast(ctx, "Events updated") } ?: toast(ctx, "Couldn't reach the site") }
         }) }
