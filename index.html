@@ -94,25 +94,75 @@
   .when { color: var(--accent); font-weight: 500; }
   .empty { padding: 14px 8px; color: var(--muted); font-size: 14px; line-height: 1.5; text-align: center; }
 
-  /* ---------- add-link dialog ---------- */
-  .dlg { position: fixed; inset: 0; z-index: 2000; background: rgba(15,25,30,.35); display: none; align-items: flex-end; justify-content: center; }
-  .dlg.show { display: flex; }
-  .dlg form { width: 100%; max-width: 520px; background: #fff; border-radius: 22px 22px 0 0; padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 18px); display: flex; flex-direction: column; gap: 12px; }
-  .dlg h2 { margin: 0; font-size: 18px; font-weight: 500; }
-  .dlg p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
-  .dlg input, .dlg textarea { font: inherit; font-size: 15px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #f7f9fa; color: var(--ink); width: 100%; }
-  .dlg input:focus, .dlg textarea:focus { outline: none; border-color: var(--accent); background: #fff; }
-  .row { display: flex; gap: 10px; }
-  .btn { flex: 1; padding: 13px; border-radius: 14px; font-weight: 500; font-size: 15px; background: #eef1f3; }
-  .btn.pri { background: var(--accent); color: #fff; }
+  .gear { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #4a565c; flex: none; }
+  .gear:active { background: #f2f5f6; }
+
+  /* ---------- panels (AI chat, settings) ---------- */
+  .panel { position: fixed; inset: 0; z-index: 2000; background: rgba(15,25,30,.32); display: none; align-items: flex-end; justify-content: center; }
+  .panel.show { display: flex; }
+  .pbody { width: 100%; max-width: 560px; height: 88%; background: #fff; border-radius: 24px 24px 0 0; display: flex; flex-direction: column;
+           padding-bottom: env(safe-area-inset-bottom, 0px); overflow: hidden; }
+  .pgrab { width: 40px; height: 5px; border-radius: 3px; background: #d5dbde; margin: 8px auto 4px; flex: none; }
+  .phd { display: flex; align-items: center; gap: 10px; padding: 8px 16px 12px; border-bottom: 1px solid var(--line); flex: none; }
+  .phd h2 { margin: 0; font-size: 18px; font-weight: 500; flex: 1; }
+  .x { width: 32px; height: 32px; border-radius: 50%; background: #f1f3f4; display: grid; place-items: center; color: #6b7a80; font-size: 16px; }
+  .aiic { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg,#1a6fe0,#6aa8ff); color: #fff; display: grid; place-items: center; font-size: 15px; }
+  .pscroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+  .msgs { padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 10px; }
+  .me, .bot { max-width: 84%; padding: 10px 13px; border-radius: 18px; font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 6px; }
+  .me.pending { opacity: .6; }
+  .me a { color: #fff; }
+  .bot { align-self: flex-start; background: #f1f3f5; border-bottom-left-radius: 6px; }
+  .found { margin-top: 8px; background: #fff; border-radius: 14px; padding: 10px 12px; display: grid; grid-template-columns: 4px 1fr; gap: 10px; border: 1px solid var(--line); white-space: normal; }
+  .found .st { background: var(--c); border-radius: 2px; }
+  .found .t { font-weight: 500; font-size: 14px; } .found .m { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; white-space: normal; }
+  .acts button { padding: 7px 12px; border-radius: 999px; font-size: 13px; background: #fff; border: 1px solid var(--line); }
+  .acts button.ok { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .typing { align-self: flex-start; display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: #f1f3f5; border-radius: 18px; font-size: 12.5px; color: var(--muted); }
+  .typing i { width: 7px; height: 7px; border-radius: 50%; background: #9aa5aa; animation: blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .stamp { align-self: center; font-size: 11.5px; color: #9aa5aa; }
+  .hello { color: var(--muted); font-size: 14px; line-height: 1.5; text-align: center; padding: 26px 20px 8px; }
+  .composer { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px 14px; border-top: 1px solid var(--line); flex: none; }
+  .composer textarea { flex: 1; resize: none; font: inherit; font-size: 15px; background: #f3f5f6; border: 1px solid transparent; border-radius: 22px; padding: 11px 14px; max-height: 120px; color: var(--ink); }
+  .composer textarea:focus { outline: none; border-color: var(--accent); background: #fff; }
+  .send { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 20px; flex: none; }
+  .send:disabled { background: #b9c9df; }
+
+  .sec { padding: 6px 16px 2px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin-top: 12px; }
+  .srow { display: flex; align-items: center; gap: 12px; padding: 13px 16px; font-size: 15px; border-bottom: 1px solid var(--line); width: 100%; text-align: left; }
+  .srow .sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .srow .grow { flex: 1; min-width: 0; }
+  .ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 17px; background: #eef4fd; color: var(--accent); flex: none; }
+  .pill { background: var(--accent); color: #fff; padding: 9px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 500; flex: none; }
+  .tag { background: #e8f6ee; color: #1f8a4c; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; flex: none; }
+  .tag.warn { background: #fdf1e3; color: #b0600d; }
+  .seg { display: flex; gap: 8px; padding: 4px 16px 12px; }
+  .sw { flex: 1; border-radius: 14px; border: 2px solid var(--line); padding: 6px; text-align: center; font-size: 12px; color: var(--muted); }
+  .sw div { height: 48px; border-radius: 9px; margin-bottom: 5px; }
+  .sw.on { border-color: var(--accent); color: var(--ink); }
+  .tog { width: 46px; height: 28px; border-radius: 14px; background: #d3d9dc; position: relative; flex: none; transition: background .15s; }
+  .tog::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .tog.on { background: var(--accent); } .tog.on::after { left: 21px; }
+  .keybox { padding: 4px 16px 14px; display: none; flex-direction: column; gap: 8px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .keybox.show { display: flex; }
+  .keybox input { font: inherit; font-size: 14px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; background: #f7f9fa; }
+  .keybox .row2 { display: flex; gap: 8px; }
+  .keybox .row2 input { flex: 1; min-width: 0; }
+  .keybox a { color: var(--accent); }
+  .ver { text-align: center; font-size: 12px; color: #9aa5aa; padding: 16px; }
 
   /* ---------- map bits ---------- */
   .pin { width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
          background: var(--c); border: 2.5px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
   .pin.place { border-radius: 8px; transform: none; width: 22px; height: 22px; }
-  .city { background: none; border: 0; box-shadow: none; padding: 0; color: #2c3a40; font: 500 13px var(--font);
-          text-shadow: 0 0 2px #fff, 0 0 4px #fff, 0 0 6px #fff; }
-  .city.minor { font-size: 11.5px; font-weight: 400; color: #55636a; }
+  .city { background: none; border: 0; box-shadow: none; padding: 0; color: var(--lc, #2c3a40); font: 500 13px var(--font);
+          text-shadow: 0 0 2px var(--lh, #fff), 0 0 4px var(--lh, #fff), 0 0 6px var(--lh, #fff); }
+  .city.minor { font-size: 11.5px; font-weight: 400; opacity: .85; }
   .city::before { display: none; }
   .leaflet-container { font-family: var(--font); background: var(--land); }
   .leaflet-control-zoom { display: none; }
@@ -142,6 +192,7 @@
     <div class="head pad">
       <div class="brand">Ma <span>Osim</span></div>
       <input id="q" class="search" type="search" placeholder="Search events, places, cities" autocomplete="off">
+      <button class="gear" id="gear" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
   </header>
   <div class="dates pad" id="days" aria-label="Dates"></div>
@@ -156,14 +207,43 @@
   <div class="list" id="list"></div>
 </section>
 
-<div class="dlg" id="dlg">
-  <form id="addform">
-    <h2>Add to the map</h2>
-    <p>Paste a link to an event or place. It is saved to your inbox, and Claude adds it to the map next time you ask it to check new links.</p>
-    <input id="link" type="url" placeholder="https://…" required>
-    <textarea id="note" rows="2" placeholder="Note (optional)"></textarea>
-    <div class="row"><button type="button" class="btn" id="cancel">Cancel</button><button class="btn pri">Save</button></div>
-  </form>
+<div class="panel" id="chat">
+  <div class="pbody">
+    <div class="pgrab"></div>
+    <div class="phd"><span class="aiic">✦</span><h2>Add with AI</h2><button class="x" data-close aria-label="Close">✕</button></div>
+    <div class="pscroll" id="chatscroll"><div class="msgs" id="msgs"></div></div>
+    <form class="composer" id="composer">
+      <textarea id="say" rows="1" placeholder="Send a link, text, or both…"></textarea>
+      <button class="send" id="sendbtn" aria-label="Send">↑</button>
+    </form>
+  </div>
+</div>
+
+<div class="panel" id="settings">
+  <div class="pbody">
+    <div class="pgrab"></div>
+    <div class="phd"><h2>Settings</h2><button class="x" data-close aria-label="Close">✕</button></div>
+    <div class="pscroll">
+      <div class="sec">App</div>
+      <button class="srow" id="updrow"><span class="ico">⬇</span><div class="grow">Update to the latest version<div class="sub" id="updsub">Checking…</div></div><span id="updact"></span></button>
+      <button class="srow" id="refrow"><span class="ico">↻</span><div class="grow">Refresh events<div class="sub" id="refsub"></div></div><span class="tag">Reload</span></button>
+      <div class="sec">Map style</div>
+      <div class="seg" id="styles"></div>
+      <div class="sec">Show</div>
+      <button class="srow" data-tog="places"><div class="grow">Ongoing places<div class="sub">Restaurants, museums, venues without a date</div></div><span class="tog"></span></button>
+      <button class="srow" data-tog="past"><div class="grow">Past events</div><span class="tog"></span></button>
+      <button class="srow" data-tog="locate"><div class="grow">Start map at my location</div><span class="tog"></span></button>
+      <div class="sec">AI chat</div>
+      <button class="srow" id="keyrow"><span class="ico">🔑</span><div class="grow">GitHub key<div class="sub" id="keysub"></div></div><span id="keytag"></span></button>
+      <div class="keybox" id="keybox">
+        <div>The chat sends your messages through GitHub. Create a key once:
+          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → new fine-grained token</a>.
+          Repository access: only <b>ma-osim</b>. Permissions: <b>Issues: Read and write</b>, <b>Contents: Read</b>. Then paste it here. It stays on this phone.</div>
+        <div class="row2"><input id="keyin" type="password" placeholder="github_pat_…" autocomplete="off"><button class="pill" id="keysave">Save</button></div>
+      </div>
+      <div class="ver" id="ver"></div>
+    </div>
+  </div>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

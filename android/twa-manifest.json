@@ -12,7 +12,7 @@
   "navigationDividerColorDark": "#000000",
   "backgroundColor": "#FFFFFF",
   "enableNotifications": false,
-  "startUrl": "/ma-osim/",
+  "startUrl": "/ma-osim/?app=2",
   "iconUrl": "https://kostakhrizman.github.io/ma-osim/icon-512.png",
   "maskableIconUrl": "https://kostakhrizman.github.io/ma-osim/icon-maskable-512.png",
   "splashScreenFadeOutDuration": 300,
@@ -20,8 +20,8 @@
     "path": "C:/Users/User/israel-events/android/release.keystore",
     "alias": "maosim"
   },
-  "appVersionName": "1",
-  "appVersionCode": 1,
+  "appVersionName": "2",
+  "appVersionCode": 2,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://kostakhrizman.github.io/ma-osim/manifest.webmanifest",
@@ -42,5 +42,5 @@
   "protocolHandlers": [],
   "fileHandlers": [],
   "displayOverride": [],
-  "appVersion": "1"
+  "appVersion": "2"
 }

@@ -6,3 +6,7 @@ android/build/
 android/app/build/
 *.apk
 *.idsig
+.inbox-state.json
+.inbox-state.json.comments
+.inbox.lock
+inbox.log

@@ -1,4 +1,4 @@
-﻿// Generates the Android (TWA) project in ./android from twa-manifest settings, without bubblewrap's prompts.
+// Generates the Android (TWA) project in ./android from twa-manifest settings, without bubblewrap's prompts.
 const path = require("path");
 const core = require("C:/Users/User/tools/npm-global/node_modules/@bubblewrap/cli/node_modules/@bubblewrap/core");
 (async () => {
@@ -18,15 +18,15 @@ const core = require("C:/Users/User/tools/npm-global/node_modules/@bubblewrap/cl
     navigationDividerColorDark: "#000000",
     backgroundColor: "#FFFFFF",
     enableNotifications: false,
-    startUrl: "/ma-osim/",
+    startUrl: "/ma-osim/?app=2",
     iconUrl: "https://kostakhrizman.github.io/ma-osim/icon-512.png",
     maskableIconUrl: "https://kostakhrizman.github.io/ma-osim/icon-maskable-512.png",
     webManifestUrl: "https://kostakhrizman.github.io/ma-osim/manifest.webmanifest",
     fullScopeUrl: "https://kostakhrizman.github.io/ma-osim/",
     splashScreenFadeOutDuration: 300,
     signingKey: { path: path.join(dir, "release.keystore").replace(/\\/g, "/"), alias: "maosim" },
-    appVersionCode: 1,
-    appVersion: "1",
+    appVersionCode: 2,
+    appVersion: "2",
     shortcuts: [],
     generatorApp: "bubblewrap-cli",
     fallbackType: "customtabs",

@@ -51,48 +51,77 @@ const KEYS = Object.keys(CATEGORIES);
 const catOf = e => CATEGORIES[e.category] ? e.category : "other";
 
 // ---------- state ----------
-const state = { a: null, b: null, cats: new Set(KEYS), places: true, q: "" };
+const state = { a: null, b: null, cats: new Set(KEYS), places: true, past: false, locate: false, style: "white", q: "" };
 try {
   const s = JSON.parse(localStorage.getItem("ma-osim") || "null");
-  if (s) { state.cats = new Set(s.cats.filter(k => CATEGORIES[k])); state.places = s.places !== false; if (!state.cats.size) state.cats = new Set(KEYS); }
+  if (s) {
+    state.cats = new Set((s.cats || KEYS).filter(k => CATEGORIES[k])); if (!state.cats.size) state.cats = new Set(KEYS);
+    state.places = s.places !== false; state.past = !!s.past; state.locate = !!s.locate; if (s.style) state.style = s.style;
+  }
 } catch (_) {}
-const save = () => { try { localStorage.setItem("ma-osim", JSON.stringify({ cats: [...state.cats], places: state.places })); } catch (_) {} };
+const save = () => { try { localStorage.setItem("ma-osim", JSON.stringify({ cats: [...state.cats], places: state.places, past: state.past, locate: state.locate, style: state.style })); } catch (_) {} };
+
+// App version: the Android app opens the site with ?app=N
+const qs = new URLSearchParams(location.search);
+if (qs.get("app")) localStorage.setItem("ma-osim-app", qs.get("app"));
+const APP_VERSION = +(localStorage.getItem("ma-osim-app") || 0);   // 0 = opened in a browser
 
 // ---------- map ----------
 const map = L.map("map", { zoomControl: false, attributionControl: true, minZoom: 7, maxZoom: 18, zoomSnap: 0.5,
   maxBounds: [[28.5, 32.5], [34.5, 37.5]], maxBoundsViscosity: 0.8 }).setView([31.86, 35.02], 10);
 map.attributionControl.setPrefix(false).addAttribution('<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>');
 
-// Light street style; boundary, place-name and POI layers are never drawn.
+// Map styles. Boundary, place-name and POI layers are never drawn in any of them.
+const MAP_STYLES = {
+  white:    { label: "White",    land: "#fbfbfa", water: "#d5e3ea", wood: "#eaf0e6", grass: "#f0f3ec", res: "#f4f4f2", bld: "#ebebe8", mw: "#cfd3d6", pr: "#dcdfe1", sec: "#e6e8e9", minor: "#eeeff0", rail: "#dcdcdc", mask: "#d4d6d8", lc: "#3c464b", lh: "#fff" },
+  warm:     { label: "Warm",     land: "#f7f4ee", water: "#cfe3ec", wood: "#e3ecd9", grass: "#ecf0e1", res: "#f1ede6", bld: "#e9e3d9", mw: "#f0c987", pr: "#efd3a0", sec: "#e8e1d4", minor: "#ffffff", rail: "#d6d0c6", mask: "#d8dadb", lc: "#2c3a40", lh: "#fff" },
+  colorful: { label: "Colorful", land: "#f3efe6", water: "#7fbfec", wood: "#a9d88c", grass: "#c6e6ac", res: "#ece3d8", bld: "#e2d6c8", mw: "#f39a4e", pr: "#fbcf6e", sec: "#fff3c4", minor: "#ffffff", rail: "#cfc6b8", mask: "#d6d8d9", lc: "#24323a", lh: "#fff" },
+  dark:     { label: "Dark",     land: "#24282c", water: "#141b22", wood: "#263129", grass: "#283029", res: "#2b2f33", bld: "#33373b", mw: "#6b5a3c", pr: "#4d4a43", sec: "#3d4247", minor: "#363b40", rail: "#3a3f44", mask: "#3c3f42", lc: "#e6e9eb", lh: "#111" }
+};
+if (!MAP_STYLES[state.style]) state.style = "white";
 const none = [];
 const f = fill => ({ fill: true, fillColor: fill, fillOpacity: 1, stroke: false });
-const styles = {
-  water: f("#cfe3ec"),
-  landcover: p => p.class === "wood" || p.class === "forest" ? f("#e3ecd9") : p.class === "grass" ? f("#ecf0e1") : p.class === "sand" ? f("#f3ecdc") : none,
-  landuse: p => p.class === "residential" ? f("#f1ede6") : p.class === "industrial" || p.class === "commercial" ? f("#efebe4") : none,
-  park: f("#e3ecd9"),
-  building: f("#e9e3d9"),
-  waterway: { color: "#b9d6e3", weight: 1 },
-  transportation: (p, z) => {
-    const c = p.class;
-    if (c === "motorway") return { color: "#f0c987", weight: z >= 11 ? 3 : 2 };
-    if (c === "trunk" || c === "primary") return { color: "#efd3a0", weight: z >= 11 ? 2.4 : 1.6 };
-    if (c === "secondary" || c === "tertiary") return z >= 10 ? { color: "#e8e1d4", weight: 1.2 } : none;
-    if (c === "minor" || c === "service") return z >= 13 ? { color: "#ffffff", weight: 1 } : none;
-    if (c === "rail") return z >= 10 ? { color: "#d6d0c6", weight: 1, dashArray: "3 3" } : none;
+const tileStyles = p => ({
+  water: f(p.water),
+  landcover: q => q.class === "wood" || q.class === "forest" ? f(p.wood) : q.class === "grass" ? f(p.grass) : none,
+  landuse: q => q.class === "residential" ? f(p.res) : none,
+  park: f(p.wood),
+  building: f(p.bld),
+  waterway: { color: p.water, weight: 1 },
+  transportation: (q, z) => {
+    const c = q.class;
+    if (c === "motorway") return { color: p.mw, weight: z >= 11 ? 3 : 2 };
+    if (c === "trunk" || c === "primary") return { color: p.pr, weight: z >= 11 ? 2.4 : 1.6 };
+    if (c === "secondary" || c === "tertiary") return z >= 10 ? { color: p.sec, weight: 1.2 } : none;
+    if (c === "minor" || c === "service") return z >= 13 ? { color: p.minor, weight: 1 } : none;
+    if (c === "rail") return z >= 10 ? { color: p.rail, weight: 1, dashArray: "3 3" } : none;
     return none;
   },
   boundary: none, aeroway: none, aerodrome_label: none, place: none, poi: none, transportation_name: none,
   water_name: none, housenumber: none, mountain_peak: none, landuse_overlay: none, waterway_label: none
-};
+});
 const FALLBACK_TILES = "https://tiles.openfreemap.org/planet/20261122_124456_pt/{z}/{x}/{y}.pbf";
-fetch("https://tiles.openfreemap.org/planet").then(r => r.json()).then(j => j.tiles[0]).catch(() => FALLBACK_TILES).then(url =>
-  L.vectorGrid.protobuf(url, { vectorTileLayerStyles: styles, maxNativeZoom: 14, maxZoom: 18, interactive: false }).addTo(map));
+const tileUrl = fetch("https://tiles.openfreemap.org/planet").then(r => r.json()).then(j => j.tiles[0]).catch(() => FALLBACK_TILES);
+let tiles = null;
 
 // Neighbouring countries in gray, above the tiles (Judea & Samaria stay part of the land).
 map.createPane("mask"); map.getPane("mask").style.zIndex = 450; map.getPane("mask").style.pointerEvents = "none";
-L.geoJSON({ type: "FeatureCollection", features: GEO.others.map(g => ({ type: "Feature", geometry: g, properties: {} })) },
-  { pane: "mask", interactive: false, style: { fillColor: "#d8dadb", fillOpacity: 1, color: "#d8dadb", weight: 1 } }).addTo(map);
+const mask = L.geoJSON({ type: "FeatureCollection", features: GEO.others.map(g => ({ type: "Feature", geometry: g, properties: {} })) },
+  { pane: "mask", interactive: false }).addTo(map);
+
+function applyStyle() {
+  const p = MAP_STYLES[state.style];
+  map.getContainer().style.background = p.land;
+  document.documentElement.style.setProperty("--land", p.land);
+  mask.setStyle({ fillColor: p.mask, fillOpacity: 1, color: p.mask, weight: 1 });
+  document.documentElement.style.setProperty("--lc", p.lc);
+  document.documentElement.style.setProperty("--lh", p.lh);
+  tileUrl.then(url => {
+    if (tiles) map.removeLayer(tiles);
+    tiles = L.vectorGrid.protobuf(url, { vectorTileLayerStyles: tileStyles(p), maxNativeZoom: 14, maxZoom: 18, interactive: false }).addTo(map);
+  });
+}
+applyStyle();
 
 map.createPane("labels"); map.getPane("labels").style.zIndex = 460; map.getPane("labels").style.pointerEvents = "none";
 const cityMarkers = CITIES.map(([name, lat, lng, tier]) => {
@@ -130,7 +159,7 @@ EVENTS.forEach(e => {
 function dateMatch(e) {
   if (!e.start) return state.places;
   const end = e.end || e.start;
-  if (state.a === null) return end >= todayIso;   // no date picked = all upcoming
+  if (state.a === null) return state.past || end >= todayIso;   // no date picked = all upcoming (or all, with "Past events")
   const from = iso(dayAt(state.a)), to = iso(dayAt(state.b ?? state.a));
   return e.start <= to && end >= from;
 }
@@ -230,18 +259,179 @@ function setSheet(open) {
 $("grab").addEventListener("click", () => setSheet(!sheetOpen));
 $("q").addEventListener("input", ev => { state.q = ev.target.value.trim(); render(); });
 
-// ---------- "+" : save a link to the inbox (a GitHub issue on the repo) ----------
-$("add").addEventListener("click", () => { $("dlg").classList.add("show"); setTimeout(() => $("link").focus(), 50); });
-$("cancel").addEventListener("click", () => $("dlg").classList.remove("show"));
-$("dlg").addEventListener("click", ev => { if (ev.target === $("dlg")) $("dlg").classList.remove("show"); });
-$("addform").addEventListener("submit", ev => {
-  ev.preventDefault();
-  const link = $("link").value.trim(), note = $("note").value.trim();
-  let host = link; try { host = new URL(link).hostname.replace(/^www\./, ""); } catch (_) {}
-  const url = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent("Add: " + host)}&body=${encodeURIComponent(link + (note ? "\n\n" + note : ""))}`;
-  window.open(url, "_blank");
-  $("dlg").classList.remove("show"); $("addform").reset();
+// ---------- panels ----------
+const openPanel = id => { document.body.classList.remove("catsopen"); $(id).classList.add("show"); };
+const closePanel = id => $(id).classList.remove("show");
+document.querySelectorAll(".panel").forEach(p => {
+  p.addEventListener("click", ev => { if (ev.target === p || ev.target.closest("[data-close]")) closePanel(p.id); });
 });
+
+// ---------- GitHub API (the chat's message channel) ----------
+const KEY = () => localStorage.getItem("ma-osim-key") || "";
+const OWNER = REPO.split("/")[0];
+async function gh(path, opts = {}) {
+  const r = await fetch("https://api.github.com" + path, { cache: "no-store", ...opts,
+    headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + KEY(), ...(opts.body ? { "Content-Type": "application/json" } : {}), ...(opts.headers || {}) } });
+  if (!r.ok) throw new Error(r.status === 401 ? "The GitHub key is not valid. Check it in Settings." : r.status === 403 || r.status === 404 ? "The GitHub key has no access to ma-osim issues. Check its permissions in Settings." : "GitHub error " + r.status);
+  return r;
+}
+async function chatIssue() {
+  let n = +localStorage.getItem("ma-osim-issue") || 0;
+  if (n) return n;
+  const list = await (await gh(`/repos/${REPO}/issues?state=open&creator=${OWNER}&per_page=50`)).json();
+  const found = list.find(i => i.title === "AI chat");
+  n = found ? found.number : (await (await gh(`/repos/${REPO}/issues`, { method: "POST",
+    body: JSON.stringify({ title: "AI chat", body: "Messages from the Ma Osim app. Claude on the home computer reads them and replies in the app." }) })).json()).number;
+  localStorage.setItem("ma-osim-issue", n);
+  return n;
+}
+
+// ---------- AI chat ----------
+const chat = { comments: [], replies: [], pending: [], timer: null, error: "" };
+const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u.length > 42 ? u.slice(0, 40) + "…" : u}</a>`);
+const hhmm = t => new Date(t).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+function cardHtml(c) {
+  const cat = CATEGORIES[c.category] || CATEGORIES.other;
+  return `<div class="found" style="--c:${cat.color}"><span class="st"></span><div><div class="t">${esc(c.title)}</div>
+    <div class="m">${esc([cat.label, c.city, c.when].filter(Boolean).join(" · "))}</div></div></div>`;
+}
+function renderChat() {
+  const box = $("msgs");
+  if (!KEY()) {
+    box.innerHTML = `<div class="hello">Send a link, a link with a few words, or just text, like<br><i>"Jazz in Modi'in Thursday 8pm, free"</i>.<br><br>
+      To start, add your GitHub key once in Settings.</div><div class="acts" style="justify-content:center"><button class="ok" id="gokey">Open Settings</button></div>`;
+    $("gokey").onclick = () => { closePanel("chat"); openSettings(true); };
+    return;
+  }
+  const byTo = {};
+  chat.replies.forEach(r => (byTo[r.to] = byTo[r.to] || []).push(r));
+  let html = chat.comments.length || chat.pending.length ? "" :
+    `<div class="hello">Send a link, a link with a few words, or just text, like<br><i>"Jazz in Modi'in Thursday 8pm, free"</i>.<br>Claude reads it and puts it on the map.</div>`;
+  let lastDay = "", waiting = false;
+  chat.comments.forEach(c => {
+    const day = new Date(c.created_at).toDateString();
+    if (day !== lastDay) { html += `<div class="stamp">${hhmm(c.created_at)}</div>`; lastDay = day; }
+    html += `<div class="me">${linkify(c.body)}</div>`;
+    const rs = byTo[c.id] || [];
+    if (!rs.length) waiting = true;
+    rs.forEach(r => {
+      html += `<div class="bot">${linkify(r.text || "")}${(r.cards || []).map(cardHtml).join("")}`;
+      const btns = [...(r.cards || []).filter(k => typeof k.lat === "number").map((k, i) => `<button data-show="${r.to}:${i}">Show on map</button>`),
+                    ...(r.options || []).map(o => `<button class="ok" data-say="${esc(o)}">${esc(o)}</button>`)];
+      if (btns.length) html += `<div class="acts">${btns.join("")}</div>`;
+      html += `</div>`;
+    });
+  });
+  chat.pending.forEach(p => { html += `<div class="me pending">${linkify(p)}</div>`; waiting = true; });
+  if (chat.error) html += `<div class="typing" style="color:#b0600d">${esc(chat.error)}</div>`;
+  else if (waiting) html += `<div class="typing"><i></i><i></i><i></i> Claude will reply in a few minutes (the home computer must be on)</div>`;
+  box.innerHTML = html;
+  const sc = $("chatscroll"); sc.scrollTop = sc.scrollHeight;
+}
+async function loadChat() {
+  if (!KEY()) return renderChat();
+  try {
+    const n = await chatIssue();
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const all = await (await gh(`/repos/${REPO}/issues/${n}/comments?per_page=100&since=${since}`)).json();
+    chat.comments = all.filter(c => c.user && c.user.login.toLowerCase() === OWNER.toLowerCase());
+    try {
+      const raw = await (await gh(`/repos/${REPO}/contents/chat.json`, { headers: { Accept: "application/vnd.github.raw+json" } })).json();
+      chat.replies = raw.replies || [];
+    } catch (_) { chat.replies = []; }
+    chat.error = "";
+  } catch (e) { chat.error = e.message; }
+  renderChat();
+}
+$("add").addEventListener("click", () => {
+  openPanel("chat"); renderChat(); loadChat();
+  clearInterval(chat.timer); chat.timer = setInterval(() => { if ($("chat").classList.contains("show")) loadChat(); else clearInterval(chat.timer); }, 15000);
+  if (KEY()) setTimeout(() => $("say").focus(), 100);
+});
+async function sendText(text) {
+  text = text.trim(); if (!text || !KEY()) return;
+  chat.pending.push(text); renderChat();
+  try {
+    const n = await chatIssue();
+    await gh(`/repos/${REPO}/issues/${n}/comments`, { method: "POST", body: JSON.stringify({ body: text }) });
+    chat.pending = chat.pending.filter(p => p !== text);
+    await loadChat();
+  } catch (e) { chat.pending = chat.pending.filter(p => p !== text); chat.error = e.message; renderChat(); }
+}
+$("composer").addEventListener("submit", ev => { ev.preventDefault(); const t = $("say").value; $("say").value = ""; $("say").style.height = ""; sendText(t); });
+$("say").addEventListener("keydown", ev => { if (ev.key === "Enter" && !ev.shiftKey && innerWidth >= 900) { ev.preventDefault(); $("composer").requestSubmit(); } });
+$("say").addEventListener("input", ev => { const t = ev.target; t.style.height = ""; t.style.height = Math.min(t.scrollHeight, 120) + "px"; });
+$("msgs").addEventListener("click", ev => {
+  const s = ev.target.closest("[data-say]"); if (s) return sendText(s.dataset.say);
+  const m = ev.target.closest("[data-show]"); if (!m) return;
+  const [to, i] = m.dataset.show.split(":");
+  const r = chat.replies.find(x => String(x.to) === to); const c = r && r.cards[+i]; if (!c) return;
+  closePanel("chat");
+  let mk = markers.get(c.id);
+  if (!mk) {   // just added: the site may not have the new events.js yet
+    const cat = CATEGORIES[c.category] || CATEGORIES.other;
+    mk = L.marker([c.lat, c.lng], { icon: L.divIcon({ className: "", html: `<div class="pin" style="--c:${cat.color}"></div>`, iconSize: [26, 26], iconAnchor: [13, 26], popupAnchor: [0, -26] }) })
+      .bindPopup(`<div class="pop" style="--c:${cat.color}"><div class="pop-cat">${esc(cat.label)}</div><div class="pop-t">${esc(c.title)}</div><div class="pop-row">${esc([c.when, c.city].filter(Boolean).join(" · "))}</div></div>`).addTo(map);
+  }
+  map.flyTo([c.lat, c.lng], 13, { duration: 0.7 });
+  map.once("moveend", () => mk.openPopup());
+});
+
+// ---------- settings ----------
+function openSettings(showKey) {
+  openPanel("settings"); renderSettings();
+  if (showKey) $("keybox").classList.add("show");
+  checkUpdate();
+}
+$("gear").addEventListener("click", () => openSettings(false));
+function renderSettings() {
+  $("styles").innerHTML = Object.entries(MAP_STYLES).map(([k, p]) =>
+    `<button class="sw ${state.style === k ? "on" : ""}" data-style="${k}"><div style="background:linear-gradient(135deg,${p.land} 38%,${p.wood} 39%,${p.wood} 50%,${p.land} 51%,${p.land} 56%,${p.mw} 57%,${p.mw} 62%,${p.water} 63%)"></div>${p.label}</button>`).join("");
+  document.querySelectorAll("[data-tog]").forEach(el => el.querySelector(".tog").classList.toggle("on", !!state[el.dataset.tog]));
+  $("keysub").textContent = KEY() ? "Connected · stays on this phone" : "Needed for Add with AI";
+  $("keytag").innerHTML = KEY() ? `<span class="tag">Connected</span>` : `<span class="tag warn">Not set</span>`;
+  const latest = EVENTS.map(e => e.added).filter(Boolean).sort().pop();
+  $("refsub").textContent = `${EVENTS.length} ${EVENTS.length === 1 ? "item" : "items"} on the map` + (latest ? ` · last added ${fmt(latest)}` : "");
+  $("ver").textContent = `Ma Osim · ${APP_VERSION ? "app v" + APP_VERSION : "web version"}`;
+}
+$("styles").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-style]"); if (!b) return;
+  state.style = b.dataset.style; save(); applyStyle(); renderSettings();
+});
+document.querySelectorAll("[data-tog]").forEach(el => el.addEventListener("click", () => {
+  const k = el.dataset.tog; state[k] = !state[k]; save(); renderSettings(); render();
+  if (k === "locate" && state.locate) locate();
+}));
+$("keyrow").addEventListener("click", () => $("keybox").classList.toggle("show"));
+$("keysave").addEventListener("click", () => {
+  const v = $("keyin").value.trim(); if (!v) return;
+  localStorage.setItem("ma-osim-key", v); localStorage.removeItem("ma-osim-issue"); $("keyin").value = "";
+  $("keybox").classList.remove("show"); renderSettings();
+});
+$("refrow").addEventListener("click", () => location.reload());
+
+let latestInfo = null;
+async function checkUpdate() {
+  try {
+    latestInfo = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
+  } catch (_) { $("updsub").textContent = "Could not check right now"; $("updact").innerHTML = ""; return; }
+  const latest = latestInfo.apk;
+  if (!APP_VERSION) { $("updsub").textContent = `Latest app: v${latest} · download it to install`; $("updact").innerHTML = `<span class="pill">Download</span>`; }
+  else if (APP_VERSION < latest) { $("updsub").textContent = `You have v${APP_VERSION} · v${latest} is available`; $("updact").innerHTML = `<span class="pill">Update</span>`; }
+  else { $("updsub").textContent = `You have v${APP_VERSION}, the latest`; $("updact").innerHTML = `<span class="tag">Up to date</span>`; }
+}
+$("updrow").addEventListener("click", () => {
+  if (!latestInfo) return checkUpdate();
+  if (!APP_VERSION || APP_VERSION < latestInfo.apk) window.open(new URL(latestInfo.url, location.href).href + "?v=" + latestInfo.apk, "_blank");
+  else location.reload();
+});
+
+function locate() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(p => map.setView([p.coords.latitude, p.coords.longitude], 12), () => {}, { timeout: 8000 });
+}
+if (state.locate) locate();
 
 // ---------- render ----------
 function render() {
