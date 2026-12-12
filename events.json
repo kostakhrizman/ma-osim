@@ -18,22 +18,6 @@
       "added": "2026-12-11"
     },
     {
-      "id": "hani-restaurant-abu-ghosh",
-      "kind": "place",
-      "category": "food",
-      "title": "Hani Restaurant – Abu Ghosh",
-      "title_he": "מסעדת האני – אבו גוש",
-      "time": "Daily about 10:00–23:00 (from a directory listing, check before going)",
-      "venue": "Hani Restaurant, Derech HaShalom",
-      "city": "Abu Ghosh",
-      "phone": "052-619-9669",
-      "url": "https://www.facebook.com/HaniRestaurantAbuGosh/",
-      "description": "Meat restaurant on the main road of Abu Ghosh, known for veal shawarma, kebab, falafel and hummus with plenty of salads. A branch of a Nazareth family business. Not kosher.",
-      "lat": 31.8107,
-      "lng": 35.1069,
-      "added": "2026-12-12"
-    },
-    {
       "id": "chinese-bao-buns-tel-aviv",
       "kind": "place",
       "category": "food",
