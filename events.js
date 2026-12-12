@@ -61,7 +61,7 @@ window.EVENTS = [
   {
     "id": "asia-haketana-holon",
     "kind": "place",
-    "category": "food",
+    "category": "lecture",
     "title": "Asia HaKetana – Dumpling Workshops",
     "title_he": "אסיה הקטנה - סדנאות כיסונים",
     "time": "By reservation",

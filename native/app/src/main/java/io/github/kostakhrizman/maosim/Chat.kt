@@ -78,6 +78,8 @@ For every event or place:
 - kind "event" has start (YYYY-MM-DD) and, if it lasts several days, end. kind "place" is an ongoing venue (restaurant, spot): start null, opening hours in "time".
 - start_time / end_time "HH:MM" when a clear time is known (24h).
 - category is one of: ${CATEGORIES.keys.joinToString(", ")}.
+  A workshop, class or course (סדנה, חוג, קורס) is "lecture" even when it is about food, art or music. "food" is only for restaurants, cafes, bars and food markets.
+  A workshop with dates you can book is kind "event" with those dates; only use kind "place" for it when no dates are published.
 - title in English, title_he the Hebrew name when there is one. description: 1-3 short sentences. Add price, phone, url (the original link) when known.
 - id: a short unique slug in English, e.g. "jazz-modiin-2026-12-18".
 If the same event is already in the list below, re-use its id (that updates it). If the user asks to remove something, put its id in "remove".
