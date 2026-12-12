@@ -120,7 +120,7 @@ class AppState(val prefs: Prefs, initialEvents: List<Event>) {
     private fun dateMatch(e: Event): Boolean {
         val ai = a ?: return true
         val from = day(ai); val to = day(b ?: ai)
-        val s = e.startDate ?: return true            // ongoing places are there on every day
+        val s = e.startDate ?: return false           // ongoing places (restaurants…) are there every day: not shown for a picked date
         return s <= to && (e.endDate ?: s) >= from
     }
     private fun textMatch(e: Event): Boolean {
@@ -138,7 +138,7 @@ class AppState(val prefs: Prefs, initialEvents: List<Event>) {
     fun pins(): List<PinState> {
         val items = visible(); val hit = items.map { it.id }.toSet()
         if (!focus) return items.map { PinState(it, hit = false, dim = false) }
-        return events.filter { base(it) && (it.id in hit || notOver(it)) }.map { PinState(it, hit = it.id in hit, dim = it.id !in hit) }
+        return events.filter { base(it) && !it.isPlace && (it.id in hit || notOver(it)) }.map { PinState(it, hit = it.id in hit, dim = it.id !in hit) }
     }
     fun countIn(cat: String) = events.count { it.cat == cat && (places || !it.isPlace) && notOver(it) && dateMatch(it) && textMatch(it) }
     fun hasEventsOn(i: Int): Boolean { val d = day(i); return events.any { e -> e.startDate?.let { it <= d && (e.endDate ?: it) >= d } == true } }

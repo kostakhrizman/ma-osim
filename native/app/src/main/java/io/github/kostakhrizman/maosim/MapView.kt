@@ -93,6 +93,8 @@ fun styleJson(c: Context, p: MapPalette): String {
         put(cityLayer(0, 9.5, 11.5)); put(cityLayer(1, 8.0, 12.5)); put(cityLayer(2, null, 13.5))
         put(JSONObject().put("id", "pins").put("type", "symbol").put("source", "pins")
             .put("layout", JSONObject().put("icon-image", JSONArray().put("get").put("icon")).put("icon-anchor", "bottom")
+                // smaller when zoomed out, full size from street level
+                .put("icon-size", JSONArray("[\"interpolate\",[\"linear\"],[\"zoom\"],6,0.4,9,0.6,12,0.85,14,1]"))
                 .put("icon-allow-overlap", true).put("icon-ignore-placement", true)
                 .put("symbol-sort-key", JSONArray().put("get").put("z")))
             .put("paint", JSONObject().put("icon-opacity", JSONArray().put("get").put("op"))))
