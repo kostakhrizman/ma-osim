@@ -49,4 +49,6 @@ class ScreensTest {
     @Test fun settings() = shot("4-settings", state().apply { panel = "settings" })
     @Test fun categories() = shot("5-categories", state().apply { panel = "menu" })
     @Test fun chat() = shot("6-chat", state().apply { panel = "chat" })
+    @Test fun nearPanel() = shot("7-near", state().apply { near = Near("Modiin-Maccabim-Reut, Israel", 31.9, 35.0); panel = "near" })
+    @Test fun nearOn() = shot("8-near-on", state().apply { near = Near("Modiin-Maccabim-Reut, Israel", 31.9, 35.0) })
 }

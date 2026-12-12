@@ -117,12 +117,12 @@ fun ResultsPanel(st: AppState, onPick: (Event) -> Unit) {
                 val title = st.a?.let { a ->
                     val f = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
                     if (st.b != null) st.day(a).format(f) + " – " + st.day(st.b!!).format(f) else st.day(a).format(f)
-                } ?: "Search"
+                } ?: st.near?.let { if (it.me) "Near you" else "Near " + it.label.substringBefore(",") } ?: "Search"
                 Text("$title · ${items.size} ${if (items.size == 1) "thing" else "things"}", Modifier.padding(start = 18.dp, top = 6.dp, bottom = 4.dp),
                     fontSize = 13.sp, color = Ui.muted, fontWeight = FontWeight.SemiBold)
                 LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 8.dp)) {
                     if (items.isEmpty()) item { Text("Nothing here yet. Tap + to add something.", Modifier.padding(18.dp), color = Ui.muted, fontSize = 14.sp) }
-                    items(items, key = { it.id }) { e -> EventRow(e) { onPick(e) } }
+                    items(items, key = { it.id }) { e -> EventRow(e, st.km(e)) { onPick(e) } }
                     item { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
                 }
             }

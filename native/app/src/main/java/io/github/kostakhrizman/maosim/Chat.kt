@@ -43,9 +43,9 @@ object ChatStore {
     fun save(c: Context, list: List<ChatMsg>) = runCatching { f(c).writeText(json.encodeToString(list.takeLast(200))) }
 }
 
-private class Http(val code: Int, val body: String)
+internal class Http(val code: Int, val body: String)
 
-private fun http(url: String, method: String = "GET", body: String? = null, headers: Map<String, String> = emptyMap(), readTimeout: Int = 30000): Http {
+internal fun http(url: String, method: String = "GET", body: String? = null, headers: Map<String, String> = emptyMap(), readTimeout: Int = 30000): Http {
     val h = URL(url).openConnection() as HttpURLConnection
     h.requestMethod = method; h.connectTimeout = 15000; h.readTimeout = readTimeout; h.useCaches = false
     h.setRequestProperty("User-Agent", "whats-next-app")

@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LocationSearching
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Checkbox
@@ -113,8 +114,13 @@ class AppState(val prefs: Prefs, initialEvents: List<Event>) {
     var me by mutableStateOf<Pair<Double, Double>?>(null)
     /** height of the results panel in dp (the user drags it: small / middle / tall) */
     var resultsH by mutableStateOf(RESULTS_MID)
+    /** "near me" / near a place, and how many km around it */
+    var near by mutableStateOf<Near?>(null)
+    var radius by mutableStateOf(prefs.radius)
 
-    val focus get() = a != null || q.isNotBlank()
+    val focus get() = a != null || q.isNotBlank() || near != null
+    fun km(e: Event): Double? { val n = near ?: return null; return if (e.lat == null || e.lng == null) null else distanceKm(n.lat, n.lng, e.lat, e.lng) }
+    private fun nearMatch(e: Event): Boolean = near == null || (km(e)?.let { it <= radius } ?: false)
     fun day(i: Int): LocalDate = today().plusDays(i.toLong())
 
     private fun dateMatch(e: Event): Boolean {
@@ -132,15 +138,15 @@ class AppState(val prefs: Prefs, initialEvents: List<Event>) {
     private fun base(e: Event) = e.cat in cats && (places || !e.isPlace)
 
     /** what matches the picked date / search */
-    fun visible(): List<Event> = events.filter { base(it) && notOver(it) && dateMatch(it) && textMatch(it) }
-        .sortedWith(compareBy<Event> { it.isPlace }.thenBy { it.start ?: "" }.thenBy { it.title })
+    fun visible(): List<Event> = events.filter { base(it) && notOver(it) && dateMatch(it) && textMatch(it) && nearMatch(it) }
+        .let { l -> if (near != null) l.sortedBy { km(it) ?: 9999.0 } else l.sortedWith(compareBy<Event> { it.isPlace }.thenBy { it.start ?: "" }.thenBy { it.title }) }
 
     fun pins(): List<PinState> {
         val items = visible(); val hit = items.map { it.id }.toSet()
         if (!focus) return items.map { PinState(it, hit = false, dim = false) }
         return events.filter { base(it) && !it.isPlace && (it.id in hit || notOver(it)) }.map { PinState(it, hit = it.id in hit, dim = it.id !in hit) }
     }
-    fun countIn(cat: String) = events.count { it.cat == cat && (places || !it.isPlace) && notOver(it) && dateMatch(it) && textMatch(it) }
+    fun countIn(cat: String) = events.count { it.cat == cat && (places || !it.isPlace) && notOver(it) && dateMatch(it) && textMatch(it) && nearMatch(it) }
     fun hasEventsOn(i: Int): Boolean { val d = day(i); return events.any { e -> e.startDate?.let { it <= d && (e.endDate ?: it) >= d } == true } }
 
     fun tapDay(n: Int) {
@@ -150,7 +156,7 @@ class AppState(val prefs: Prefs, initialEvents: List<Event>) {
     }
     fun save() {
         prefs.cats = cats; prefs.places = places; prefs.past = past; prefs.locate = locate
-        prefs.style = style; prefs.pin = pin
+        prefs.style = style; prefs.pin = pin; prefs.radius = radius
     }
 }
 
@@ -192,10 +198,19 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
         st.detail = e; st.panel = "detail"
     }
 
-    BackHandler(enabled = st.panel != null || st.a != null || st.q.isNotEmpty()) {
+    // searching near somewhere: bring the map to that circle
+    LaunchedEffect(st.near, st.radius) { st.near?.let { control.flyTo(it.lat, it.lng, zoomFor(st.radius), always = true) } }
+    fun nearMe() {
+        val m = st.me
+        if (m == null) { goToMe(); toast(ctx, "Finding your location… tap Near me again in a moment"); return }
+        st.near = Near("you", m.first, m.second, me = true); st.panel = null
+    }
+
+    BackHandler(enabled = st.panel != null || st.a != null || st.q.isNotEmpty() || st.near != null) {
         when {
             st.panel != null -> st.panel = null
             st.q.isNotEmpty() -> st.q = ""
+            st.near != null -> st.near = null
             else -> { st.a = null; st.b = null }
         }
     }
@@ -211,6 +226,16 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
 
         Column(Modifier.fillMaxWidth().statusBarsPadding()) {
             Header(st)
+            st.near?.let { n ->
+                Row(Modifier.padding(start = 16.dp, top = 8.dp).shadow(3.dp, RoundedCornerShape(16.dp)).background(Color.White, RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(16.dp)).clickable { st.panel = "near" }.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (n.me) Icons.Filled.MyLocation else Icons.Outlined.Place, null, tint = Ui.accent, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Within ${st.radius} km of ${if (n.me) "you" else n.label.substringBefore(",")}", fontSize = 13.sp, color = Ui.ink, fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Outlined.Close, "Stop searching near", tint = Ui.muted, modifier = Modifier.padding(start = 4.dp).size(26.dp).clip(CircleShape).clickable { st.near = null }.padding(5.dp))
+                }
+            }
             DayStrip(st)
         }
 
@@ -238,6 +263,7 @@ fun WhatsNextApp(st: AppState, showMap: Boolean = true) {
         }
 
         Sheet(st.panel == "menu", { st.panel = null }) { CategoryTiles(st) }
+        Sheet(st.panel == "near", { st.panel = null }, keyboard = true) { NearPanel(st, onMe = { nearMe() }, onPick = { st.near = it; st.panel = null }) }
         Sheet(st.panel == "detail", { st.panel = null }) { st.detail?.let { e -> DetailCard(e, onDelete = {
             if (st.key.isBlank()) { toast(ctx, "Add the GitHub key in Settings first"); return@DetailCard }
             st.panel = null; toast(ctx, "Deleting…")
@@ -301,6 +327,9 @@ private fun Header(st: AppState) {
                 BasicTextField(st.q, { st.q = it }, singleLine = true, textStyle = TextStyle(fontSize = 15.sp, color = Ui.ink), modifier = Modifier.fillMaxWidth())
             }
             if (st.q.isNotEmpty()) Icon(Icons.Outlined.Close, "Clear", tint = Ui.muted, modifier = Modifier.size(18.dp).clickable { st.q = "" })
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.Outlined.Place, "Search near", tint = if (st.near != null) Ui.accent else Ui.muted,
+                modifier = Modifier.size(30.dp).clip(CircleShape).clickable { st.panel = "near" }.padding(5.dp))
         }
         Spacer(Modifier.width(4.dp))
         Box(Modifier.size(44.dp).clip(CircleShape).clickable { st.panel = "settings" }, contentAlignment = Alignment.Center) {
@@ -336,13 +365,13 @@ private fun DayStrip(st: AppState) {
 // ---------------------------------------------------------------- results panel
 
 @Composable
-fun EventRow(e: Event, onClick: () -> Unit) {
+fun EventRow(e: Event, km: Double? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconDot(e.cat, 34.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(e.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ui.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(if (e.isPlace) "Ongoing" else whenText(e), e.city).joinToString(" · "), fontSize = 13.sp, color = Ui.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(if (e.isPlace) "Ongoing" else whenText(e), e.city, km?.let { if (it < 1) "${(it * 1000).toInt()} m" else "%.1f km".format(it) }).joinToString(" · "), fontSize = 13.sp, color = Ui.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
