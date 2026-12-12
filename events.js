@@ -60,11 +60,11 @@ window.EVENTS = [
   },
   {
     "id": "asia-haketana-holon",
-    "kind": "place",
+    "kind": "event",
     "category": "lecture",
     "title": "Asia HaKetana – Dumpling Workshops",
     "title_he": "אסיה הקטנה - סדנאות כיסונים",
-    "time": "Usually Tue 17:00–20:00, some Thu & Fri — see the calendar on the site",
+    "time": "Every Tuesday 17:00–20:00 (some Thu & Fri too — see their calendar)",
     "venue": "Mikve Israel 32",
     "city": "Holon",
     "price": "315",
@@ -73,7 +73,12 @@ window.EVENTS = [
     "lat": 32.02766,
     "lng": 34.7807,
     "added": "2026-12-12",
-    "phone": "058-5880047"
+    "phone": "058-5880047",
+    "days": [
+      "tue"
+    ],
+    "start_time": "17:00",
+    "end_time": "20:00"
   },
   {
     "id": "mount-carmila",

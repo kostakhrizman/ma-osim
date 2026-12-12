@@ -20,6 +20,7 @@ fun today(): LocalDate = LocalDate.now(TZ)
 
 /** "Thu 18 Dec" or "Thu 18 – Sat 20 Dec" */
 fun whenText(e: Event): String {
+    if (e.weekly) return "Every " + e.days.orEmpty().map { it.trim().take(3).replaceFirstChar { c -> c.uppercase() } }.joinToString(" & ")
     val a = e.startDate ?: return e.`when` ?: "Ongoing"
     val b = e.endDate ?: a
     val f = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)

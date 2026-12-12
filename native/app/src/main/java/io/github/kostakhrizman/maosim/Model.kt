@@ -27,11 +27,15 @@ data class Event(
     val lat: Double? = null,
     val lng: Double? = null,
     val added: String? = null,
+    /** repeats every week on these days ("sun"…"sat"), e.g. a workshop every Tuesday; no start date then */
+    val days: List<String>? = null,
     /** only on chat cards: a short "when" text */
     val `when`: String? = null,
 ) {
     val cat get() = if (category in CATEGORIES) category!! else "other"
-    val isPlace get() = start == null
+    val weekly get() = start == null && !days.isNullOrEmpty()
+    val isPlace get() = start == null && !weekly
+    fun onDay(d: LocalDate) = days.orEmpty().any { it.trim().take(3).equals(d.dayOfWeek.name.take(3), ignoreCase = true) }
     val startDate: LocalDate? get() = start?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     val endDate: LocalDate? get() = (end ?: start)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 }

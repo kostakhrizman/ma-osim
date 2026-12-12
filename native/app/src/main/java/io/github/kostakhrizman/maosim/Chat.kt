@@ -79,7 +79,7 @@ For every event or place:
 - start_time / end_time "HH:MM" when a clear time is known (24h).
 - category is one of: ${CATEGORIES.keys.joinToString(", ")}.
   A workshop, class or course (סדנה, חוג, קורס) is "lecture" even when it is about food, art or music. "food" is only for restaurants, cafes, bars and food markets.
-  A workshop with dates you can book is kind "event" with those dates; only use kind "place" for it when no dates are published.
+  A workshop with dates you can book is kind "event" with those dates. If it repeats every week (e.g. every Tuesday 17:00-20:00), use kind "event", start null, "days": ["tue"] (sun mon tue wed thu fri sat) and start_time / end_time. Only use kind "place" when there is no schedule at all.
 - title in English, title_he the Hebrew name when there is one. description: 1-3 short sentences. Add price and phone when known.
 - url: the page where people book or reserve: the venue's own website, or its ticket / booking page. Make sure it really opens (not "page not found"). If the user's link is broken or is a listing site, search for the venue's own site and use that.
 - id: a short unique slug in English, e.g. "jazz-modiin-2026-12-18".
@@ -87,7 +87,7 @@ If the same event is already in the list below, re-use its id (that updates it).
 If the date or the place is unclear, add nothing: ask a short question in "reply" and give 2-4 short answer choices in "options".
 
 Answer with ONE JSON object only, no other text:
-{"reply": "short friendly answer in English", "add": [ {"id":"","kind":"event","category":"","title":"","title_he":null,"start":"","end":null,"time":null,"start_time":null,"end_time":null,"venue":"","city":"","price":null,"phone":null,"url":null,"description":"","lat":0,"lng":0} ], "remove": [], "options": []}
+{"reply": "short friendly answer in English", "add": [ {"id":"","kind":"event","category":"","title":"","title_he":null,"start":"","end":null,"time":null,"start_time":null,"end_time":null,"venue":"","city":"","price":null,"phone":null,"url":null,"description":"","lat":0,"lng":0,"days":null} ], "remove": [], "options": []}
 
 Already on the map (id | title | start | city):
 ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} | ${it.city ?: ""}" }}
@@ -194,6 +194,7 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
         return Event(id = id, kind = m["kind"], category = m["category"], title = title, titleHe = m["title_he"],
             start = m["start"], end = m["end"], time = m["time"], startTime = m["start_time"], endTime = m["end_time"],
             venue = m["venue"], city = m["city"], price = m["price"], phone = m["phone"], url = m["url"],
+            days = str(o["days"])?.split(Regex("[ ,&/]+"))?.filter { it.isNotBlank() }?.ifEmpty { null },
             description = m["description"], lat = str(o["lat"])?.toDoubleOrNull(), lng = str(o["lng"] ?: o["lon"])?.toDoubleOrNull())
     }
 

@@ -126,6 +126,7 @@ class AppState(val prefs: Prefs, initialEvents: List<Event>) {
     private fun dateMatch(e: Event): Boolean {
         val ai = a ?: return true
         val from = day(ai); val to = day(b ?: ai)
+        if (e.weekly) return generateSequence(from) { it.plusDays(1) }.takeWhile { it <= to }.take(7).any { e.onDay(it) }
         val s = e.startDate ?: return false           // ongoing places (restaurants…) are there every day: not shown for a picked date
         return s <= to && (e.endDate ?: s) >= from
     }
@@ -134,7 +135,7 @@ class AppState(val prefs: Prefs, initialEvents: List<Event>) {
         return listOfNotNull(e.title, e.titleHe, e.venue, e.city, e.description, CATEGORIES[e.cat]?.label)
             .any { it.contains(t, ignoreCase = true) }
     }
-    private fun notOver(e: Event): Boolean = past || e.isPlace || (e.endDate?.let { it >= today() } ?: true)
+    private fun notOver(e: Event): Boolean = past || e.isPlace || e.weekly || (e.endDate?.let { it >= today() } ?: true)
     private fun base(e: Event) = e.cat in cats && (places || !e.isPlace)
 
     /** what matches the picked date / search */
@@ -147,7 +148,7 @@ class AppState(val prefs: Prefs, initialEvents: List<Event>) {
         return events.filter { base(it) && !it.isPlace && (it.id in hit || notOver(it)) }.map { PinState(it, hit = it.id in hit, dim = it.id !in hit) }
     }
     fun countIn(cat: String) = events.count { it.cat == cat && (places || !it.isPlace) && notOver(it) && dateMatch(it) && textMatch(it) && nearMatch(it) }
-    fun hasEventsOn(i: Int): Boolean { val d = day(i); return events.any { e -> e.startDate?.let { it <= d && (e.endDate ?: it) >= d } == true } }
+    fun hasEventsOn(i: Int): Boolean { val d = day(i); return events.any { e -> (e.weekly && e.onDay(d)) || e.startDate?.let { it <= d && (e.endDate ?: it) >= d } == true } }
 
     fun tapDay(n: Int) {
         if (n == a || n == b) { a = null; b = null }

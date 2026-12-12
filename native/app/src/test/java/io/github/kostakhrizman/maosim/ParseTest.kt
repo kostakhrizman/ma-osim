@@ -9,3 +9,13 @@ class ParseTest {
         assert(a.add[0].id.startsWith("cooking-workshop-2026-12-20"))
     }
 }
+class WeeklyTest {
+    @Test fun tuesdays() {
+        val e = Event(id = "w", title = "W", days = listOf("tue"), lat = 32.0, lng = 34.8, category = "lecture")
+        assert(e.weekly && !e.isPlace)
+        assert(e.onDay(java.time.LocalDate.of(2026, 12, 15))); assert(!e.onDay(java.time.LocalDate.of(2026, 12, 16)))
+        assertEquals("Every Tue", whenText(e))
+        val a = Gemini.parse("{\"reply\":\"ok\",\"add\":[{\"title\":\"X\",\"days\":\"tue, thu\",\"lat\":1,\"lng\":2}]}")!!
+        assertEquals(listOf("tue", "thu"), a.add[0].days)
+    }
+}
