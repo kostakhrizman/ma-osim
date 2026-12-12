@@ -7,6 +7,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -29,7 +32,7 @@ data class ChatMsg(val me: Boolean, val text: String, val at: Long = System.curr
                    val cards: List<Event> = emptyList(), val options: List<String> = emptyList())
 
 @Serializable
-private data class GeminiAnswer(val reply: String = "", val add: List<Event> = emptyList(), val remove: List<String> = emptyList(), val options: List<String> = emptyList())
+internal data class GeminiAnswer(val reply: String = "", val add: List<Event> = emptyList(), val remove: List<String> = emptyList(), val options: List<String> = emptyList())
 
 class AiError(msg: String) : Exception(msg)
 
@@ -104,6 +107,7 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
         }.toString()
         var last: Http? = null
         val tried = mutableListOf<String>()
+        var badTries = 0
         models@ for (model in MODELS) for (search in listOf(true, false)) {
             val r = http("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", "POST", body(search),
                 mapOf("x-goog-api-key" to key), readTimeout = 90000)
@@ -115,10 +119,20 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
             val parts = json.parseToJsonElement(r.body).jsonObject["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
                 ?.get("content")?.jsonObject?.get("parts")?.jsonArray ?: JsonArray(emptyList())
             val text = parts.mapNotNull { (it as? JsonObject)?.get("text")?.jsonPrimitive?.content }.joinToString("")
-            val a = parse(text) ?: return@withContext Triple(text.trim().ifBlank { "Sorry, I couldn't read that. Try again?" }, emptyList(), emptyList<String>() to emptyList())
-            val clean = a.add.filter { it.lat != null && it.lng != null && it.title.isNotBlank() }
+            val a = parse(text)
+            if (a == null) {
+                android.util.Log.w("WhatsNext", "unreadable answer: ${text.take(500)}")
+                if (text.contains('{') && ++badTries < 2) continue   // looked like JSON but broken: ask once more
+                return@withContext Triple(text.trim().takeIf { it.isNotBlank() && !it.contains('{') }
+                    ?: "Sorry, the answer came back broken. Please send it again.", emptyList(), emptyList<String>() to emptyList())
+            }
+            // no coordinates from the model: find the spot with OpenStreetMap's free address search
+            val located = a.add.filter { it.title.isNotBlank() }.map { e -> if (e.lat != null && e.lng != null) e else geocode(e) }
+            val clean = located.filter { it.lat != null && it.lng != null }
                 .map { it.copy(category = if (it.category in CATEGORIES) it.category else "other", `when` = null, added = today().toString()) }
-            return@withContext Triple(a.reply, clean, a.remove to a.options)
+            val lost = located.size - clean.size
+            val reply = a.reply + if (lost > 0) "\n($lost couldn't be placed on the map — tell me the address and I'll add it.)" else ""
+            return@withContext Triple(reply, clean, a.remove to a.options)
         }
         val r = last!!
         throw AiError(when (r.code) {
@@ -128,11 +142,55 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
         } + "\n(tried: " + tried.joinToString("; ") + ")")
     }
 
-    private fun parse(text: String): GeminiAnswer? {
+    private fun geocode(e: Event): Event {
+        val tries = listOfNotNull(listOfNotNull(e.venue, e.city).joinToString(", ").takeIf { e.venue != null }, e.city).distinct()
+        for (q in tries) {
+            val r = runCatching { http("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=il&q=" +
+                java.net.URLEncoder.encode(q, "UTF-8"), headers = mapOf("Accept-Language" to "en")) }.getOrNull() ?: continue
+            if (r.code != 200) continue
+            val o = runCatching { json.parseToJsonElement(r.body).jsonArray.firstOrNull()?.jsonObject }.getOrNull() ?: continue
+            val lat = str(o["lat"])?.toDoubleOrNull(); val lng = str(o["lon"])?.toDoubleOrNull()
+            if (lat != null && lng != null) return e.copy(lat = lat, lng = lng)
+        }
+        return e
+    }
+
+    // forgiving reader: the model sometimes writes price as a number, lat as text, forgets an id, adds a trailing comma…
+    private val loose = Json { ignoreUnknownKeys = true; isLenient = true; allowTrailingComma = true; allowComments = true }
+    private val STRS = listOf("id", "kind", "category", "title", "title_he", "start", "end", "time", "start_time", "end_time",
+        "venue", "city", "price", "phone", "url", "description")
+
+    private fun str(e: JsonElement?): String? = when (e) {
+        null, JsonNull -> null
+        is JsonPrimitive -> e.content.trim().takeIf { it.isNotEmpty() && it != "null" }
+        is JsonArray -> e.mapNotNull { str(it) }.joinToString(", ").ifEmpty { null }
+        is JsonObject -> null
+    }
+
+    private fun item(o: JsonObject): Event? {
+        val m = STRS.associateWith { str(o[it]) }
+        val title = m["title"] ?: m["title_he"] ?: return null
+        val id = m["id"] ?: (title.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "event" } +
+            "-" + (m["start"] ?: "place") + "-" + (System.currentTimeMillis() % 100000))
+        return Event(id = id, kind = m["kind"], category = m["category"], title = title, titleHe = m["title_he"],
+            start = m["start"], end = m["end"], time = m["time"], startTime = m["start_time"], endTime = m["end_time"],
+            venue = m["venue"], city = m["city"], price = m["price"], phone = m["phone"], url = m["url"],
+            description = m["description"], lat = str(o["lat"])?.toDoubleOrNull(), lng = str(o["lng"] ?: o["lon"])?.toDoubleOrNull())
+    }
+
+    private fun list(e: JsonElement?): List<JsonElement> = when (e) { is JsonArray -> e.toList(); is JsonObject -> listOf(e); else -> emptyList() }
+
+    internal fun parse(text: String): GeminiAnswer? {
         val s = text.substringAfter("```json", text).substringBeforeLast("```")
         val a = s.indexOf('{'); val b = s.lastIndexOf('}')
         if (a < 0 || b <= a) return null
-        return runCatching { json.decodeFromString<GeminiAnswer>(s.substring(a, b + 1)) }.getOrNull()
+        val o = runCatching { loose.parseToJsonElement(s.substring(a, b + 1)) as? JsonObject }
+            .onFailure { android.util.Log.w("WhatsNext", "bad json: ${it.message}") }.getOrNull() ?: return null
+        return GeminiAnswer(
+            reply = str(o["reply"]) ?: "",
+            add = list(o["add"]).mapNotNull { (it as? JsonObject)?.let(::item) },
+            remove = list(o["remove"]).mapNotNull { str(it) },
+            options = list(o["options"]).mapNotNull { str(it) })
     }
 }
 
