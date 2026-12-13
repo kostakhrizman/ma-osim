@@ -65,20 +65,20 @@ window.EVENTS = [
     "title": "Asia HaKetana – Dumpling Workshops",
     "title_he": "אסיה הקטנה - סדנאות כיסונים",
     "time": "Every Tuesday 17:00–20:00 (some Thu & Fri too — see their calendar)",
+    "start_time": "17:00",
+    "end_time": "20:00",
     "venue": "Mikve Israel 32",
     "city": "Holon",
     "price": "315",
+    "phone": "058-5880047",
     "url": "https://asiahaktana.co.il/",
     "description": "Hands-on culinary workshops teaching the craft of Asian dumplings, dim sum, and gyoza led by pastry chef Roni Rivlin and Tal Philo. Hosted in an intimate home kitchen setting with step-by-step dough rolling, folding styles, and cooking methods.",
     "lat": 32.02766,
     "lng": 34.7807,
     "added": "2026-12-12",
-    "phone": "058-5880047",
     "days": [
       "tue"
-    ],
-    "start_time": "17:00",
-    "end_time": "20:00"
+    ]
   },
   {
     "id": "mount-carmila",
@@ -94,5 +94,21 @@ window.EVENTS = [
     "lat": 31.7847,
     "lng": 35.0353,
     "added": "2026-12-12"
+  },
+  {
+    "id": "cafe-nadi-jerusalem",
+    "kind": "place",
+    "category": "food",
+    "title": "Cafe Nadi",
+    "title_he": "קפה נאדי",
+    "time": "א׳-ה׳ 07:00–23:00, ו׳ 07:00–14:00, שבת סגור",
+    "venue": "קפה נאדי",
+    "city": "Jerusalem",
+    "phone": "02-625-1737",
+    "url": "https://www.naadicafe.com/",
+    "description": "מוסד ירושלמי ותיק ואהוב ברחוב הלל סמוך לכיכר החתולות, המציע ארוחות בוקר עשירות ומפנקות, קפה איכותי ואווירה שכונתית נעימה.",
+    "lat": 31.77923,
+    "lng": 35.220033,
+    "added": "2026-12-13"
   }
 ];
