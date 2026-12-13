@@ -74,11 +74,12 @@ fun styleJson(c: Context, p: MapPalette): String {
     })
     val layers = JSONArray().apply {
         put(JSONObject().put("id", "land").put("type", "background").put("paint", JSONObject().put("background-color", p.land)))
-        put(fill("water", "water", p.water))
         put(fill("wood", "landcover", p.wood, cls("wood", "forest")))
         put(fill("grass", "landcover", p.grass, cls("grass")))
         put(fill("residential", "landuse", p.res, cls("residential")))
         put(fill("park", "park", p.wood))
+        // water above the green: marine nature reserves lie in the sea and showed as green squares on it
+        put(fill("water", "water", p.water))
         put(fill("building", "building", p.bld, minzoom = 13.0))
         put(JSONObject().put("id", "waterway").put("type", "line").put("source", "omt").put("source-layer", "waterway")
             .put("paint", JSONObject().put("line-color", p.water).put("line-width", 1)))

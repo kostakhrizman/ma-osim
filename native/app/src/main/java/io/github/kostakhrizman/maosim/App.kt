@@ -313,10 +313,6 @@ private fun watchLocation(c: Context, on: (Pair<Double, Double>) -> Unit): () ->
 @Composable
 private fun Header(st: AppState) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(buildAnnotatedString {
-            append("What’s "); withStyle(SpanStyle(color = Ui.accent)) { append("Next") }
-        }, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Ui.ink)
-        Spacer(Modifier.width(12.dp))
         Row(
             Modifier.weight(1f).height(40.dp).shadow(3.dp, RoundedCornerShape(20.dp)).background(Color.White, RoundedCornerShape(20.dp)).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,

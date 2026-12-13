@@ -10,7 +10,10 @@ fs.writeFileSync(path.join(ROOT, "events.json"), JSON.stringify({ updated: new D
 
 if (process.argv.includes("--geo")) {
   const geo = load("geo.js", "GEO");
-  const fc = { type: "FeatureCollection", features: geo.others.map(g => ({ type: "Feature", properties: {}, geometry: g })) };
+  // drop empty pieces (islands clipped away): one empty shape stops the whole gray layer from drawing
+  const clean = g => g.type !== "MultiPolygon" ? g : { type: "MultiPolygon", coordinates: g.coordinates.filter(p => p.length && p[0].length >= 4) };
+  const fc = { type: "FeatureCollection", features: geo.others.map(clean).filter(g => g.coordinates.length)
+    .map(g => ({ type: "Feature", properties: {}, geometry: g })) };
   const out = path.join(ROOT, "native", "app", "src", "main", "assets");
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, "others.geojson"), JSON.stringify(fc));
