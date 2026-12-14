@@ -110,5 +110,53 @@ window.EVENTS = [
     "lat": 31.77923,
     "lng": 35.220033,
     "added": "2026-12-13"
+  },
+  {
+    "id": "koji-rosh-pina",
+    "kind": "place",
+    "category": "food",
+    "title": "Koji",
+    "title_he": "קוג'י",
+    "time": "א'-ה' 12:00-23:00, מוצ\"ש 21:00-23:30, ו' סגור",
+    "venue": "החלוצים 32",
+    "city": "Rosh Pinna",
+    "phone": "04-8707727",
+    "url": "https://www.koji-sushi.co.il/",
+    "description": "מסעדה יפנית כשרה וקצביית דגים במושבה ראש פינה, המתמחה בסושי איכותי מדגים מיושנים, ראמן ומנות יפניות מסורתיות.",
+    "lat": 32.969333,
+    "lng": 35.538103,
+    "added": "2026-12-14"
+  },
+  {
+    "id": "abu-zaid-haifa",
+    "kind": "place",
+    "category": "food",
+    "title": "Abu Zaid Restaurant",
+    "title_he": "מסעדת אבו זיד",
+    "time": "א'-שבת 11:30-23:00",
+    "venue": "העלייה השנייה 52",
+    "city": "Haifa",
+    "phone": "04-8523419",
+    "url": "https://samak.co.il/",
+    "description": "מסעדת דגים, פירות ים ובשרים ותיקה בשכונת בת גלים בחיפה, המציעה שולחן עמוס סלטים טריים ואווירה חמה ומשפחתית.",
+    "lat": 32.832162,
+    "lng": 34.978339,
+    "added": "2026-12-14"
+  },
+  {
+    "id": "givat-hamoreh-lookout",
+    "kind": "place",
+    "category": "nature",
+    "title": "Givat HaMoreh Lookout & Accessible Trail",
+    "title_he": "מצפה גבעת המורה והשביל הנגיש",
+    "time": "פתוח תמיד",
+    "venue": "מצפה גבעת המורה",
+    "city": "Afula",
+    "price": "חינם",
+    "url": "https://www.kkl.org.il/",
+    "description": "תצפית מרהיבה על עמק יזרעאל, עמק חרוד והר תבור, לצד שביל הליכה מעגלי ומונגש באורך כ-1.3 ק\"מ המתאים לעגלות ולילדים.",
+    "lat": 32.616993,
+    "lng": 35.348792,
+    "added": "2026-12-14"
   }
 ];
