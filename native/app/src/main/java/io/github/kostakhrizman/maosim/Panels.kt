@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -253,8 +254,10 @@ fun ChatPanel(st: AppState, onShow: (Event) -> Unit) {
     LaunchedEffect(Unit) { if (st.chat.isEmpty()) st.chat = ChatStore.load(ctx) }
 
     fun send(text: String) {
-        val t = text.trim(); if (t.isEmpty() || st.thinking) return
-        st.chat = st.chat + ChatMsg(true, t); ChatStore.save(ctx, st.chat)
+        val t = text.trim(); val img = st.draftImg
+        if (t.isEmpty() && img == null || st.thinking) return
+        st.draftImg = null
+        st.chat = st.chat + ChatMsg(true, t, img = img); ChatStore.save(ctx, st.chat)
         st.thinking = true; error = ""
         scope.launch {
             runCatching {
@@ -298,11 +301,19 @@ fun ChatPanel(st: AppState, onShow: (Event) -> Unit) {
             if (st.chat.isEmpty()) item { Hello() }
             items(st.chat.size) { i ->
                 val m = st.chat[i]
-                if (m.me) Bubble(m.text, me = true) else BotReply(m, onShow = onShow, onSay = ::send)
+                if (m.me) { m.img?.let { Picture(it) }; if (m.text.isNotEmpty()) Bubble(m.text, me = true) } else BotReply(m, onShow = onShow, onSay = ::send)
             }
             item {
                 if (st.thinking) Text(tr("Reading and adding…", "קורא ומוסיף…"), color = Ui.muted, fontSize = 13.sp, modifier = Modifier.padding(6.dp))
                 else if (error.isNotEmpty()) Text(error, color = Color(0xFFB0600D), fontSize = 13.sp, modifier = Modifier.padding(6.dp))
+            }
+        }
+        st.draftImg?.let { p ->
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Picture(p, small = true)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Picture attached", "תמונה מצורפת"), color = Ui.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text("✕", color = Ui.muted, fontSize = 18.sp, modifier = Modifier.clickable { st.draftImg = null }.padding(8.dp))
             }
         }
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom) {
@@ -324,6 +335,16 @@ private fun Hello() = Text(
         "שלחו קישור, קישור עם כמה מילים, או סתם טקסט, למשל \"ג׳אז במודיעין ביום חמישי ב-20:00, בחינם\". הבינה המלאכותית קוראת ומוסיפה למפה תוך כמה שניות."),
     color = Ui.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(12.dp),
 )
+
+/** a picture the user sent (a screenshot), from the phone's files */
+@Composable
+private fun Picture(path: String, small: Boolean = false) {
+    val bmp = remember(path) { runCatching { android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = if (small) 8 else 2 })?.asImageBitmap() }.getOrNull() } ?: return
+    Box(if (small) Modifier else Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        androidx.compose.foundation.Image(bmp, null, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = (if (small) Modifier.size(44.dp) else Modifier.widthIn(max = 220.dp).heightIn(max = 300.dp)).clip(RoundedCornerShape(12.dp)))
+    }
+}
 
 @Composable
 private fun Bubble(text: String, me: Boolean, faded: Boolean = false) {

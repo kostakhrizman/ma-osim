@@ -110,6 +110,8 @@ class AppState(val prefs: Prefs, initialEvents: List<Event>) {
     var panel by mutableStateOf<String?>(null)   // "detail" | "settings" | "chat" | "menu"
     var detail by mutableStateOf<Event?>(null)
     var draft by mutableStateOf("")
+    /** a picture shared into the app, waiting to be sent with the next message (file on the phone) */
+    var draftImg by mutableStateOf<String?>(null)
     /** where the phone is (lat to lng), when location is allowed */
     var me by mutableStateOf<Pair<Double, Double>?>(null)
     /** height of the results panel in dp (the user drags it: small / middle / tall) */
