@@ -3,6 +3,9 @@ package io.github.kostakhrizman.maosim
 import android.content.Context
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -34,7 +37,7 @@ data class ChatMsg(val me: Boolean, val text: String, val at: Long = System.curr
 @Serializable
 internal data class GeminiAnswer(val reply: String = "", val add: List<Event> = emptyList(), val remove: List<String> = emptyList(), val options: List<String> = emptyList())
 
-class AiError(msg: String) : Exception(msg)
+class AiError(msg: String, val slow: Boolean = false, val net: Boolean = false) : Exception(msg)
 
 /** The chat history, kept on this phone only. */
 object ChatStore {
@@ -55,8 +58,10 @@ internal fun http(url: String, method: String = "GET", body: String? = null, hea
         val code = h.responseCode
         val text = (if (code in 200..299) h.inputStream else h.errorStream)?.bufferedReader()?.readText() ?: ""
         return Http(code, text)
+    } catch (e: java.net.SocketTimeoutException) {
+        throw AiError(tr("The answer took too long. Try again.", "התשובה לקחה יותר מדי זמן. נסו שוב."), slow = true, net = true)
     } catch (e: java.io.IOException) {
-        throw AiError(tr("No connection. Try again in a moment.", "אין חיבור. נסו שוב בעוד רגע."))
+        throw AiError(tr("No connection. Try again in a moment.", "אין חיבור. נסו שוב בעוד רגע."), net = true)
     } finally { h.disconnect() }
 }
 
@@ -95,7 +100,7 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
 
     /** One turn: the conversation so far (last messages) + the new text -> the answer. */
     suspend fun ask(key: String, history: List<ChatMsg>, events: List<Event>, fixing: Boolean = false): Triple<String, List<Event>, Pair<List<String>, List<String>>> = withContext(Dispatchers.IO) {
-        fun body(search: Boolean) = buildJsonObject {
+        fun body(model: String, search: Boolean) = buildJsonObject {
             putJsonObject("systemInstruction") { putJsonArray("parts") { add(buildJsonObject { put("text", system(events)) }) } }
             putJsonArray("contents") {
                 history.takeLast(8).forEach { m ->
@@ -106,14 +111,21 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
                 }
             }
             putJsonArray("tools") { add(buildJsonObject { putJsonObject("url_context") {} }); if (search) add(buildJsonObject { putJsonObject("google_search") {} }) }
-            putJsonObject("generationConfig") { put("temperature", 0.2) }
+            putJsonObject("generationConfig") {
+                put("temperature", 0.2)
+                // no "thinking" pass before answering: much faster, and this job doesn't need it
+                if (model.startsWith("gemini-2.5")) putJsonObject("thinkingConfig") { put("thinkingBudget", 0) }
+            }
         }.toString()
         var last: Http? = null
         val tried = mutableListOf<String>()
         var badTries = 0
+        val linked = history.lastOrNull { it.me }?.text?.contains(Regex("https?://")) == true && !fixing
         models@ for (model in MODELS) for (search in listOf(true, false)) {
-            val r = http("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", "POST", body(search),
-                mapOf("x-goog-api-key" to key), readTimeout = 90000)
+            // a message with a link: the page itself is read (url_context), no Google search, which is the slow part
+            if (search && linked) continue
+            val r = http("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", "POST", body(model, search),
+                mapOf("x-goog-api-key" to key), readTimeout = 60000)
             last = r; tried += "$model${if (search) "" else " (no search)"}: ${r.code}"
             android.util.Log.i("WhatsNext", "gemini $model search=$search -> ${r.code} ${if (r.code != 200) errMessage(r.body).take(200) else ""}")
             if (r.code == 404) break                       // no such model for this key: next model
@@ -130,18 +142,13 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
                     ?: tr("Sorry, the answer came back broken. Please send it again.", "סליחה, התשובה הגיעה שבורה. שלחו שוב בבקשה."), emptyList(), emptyList<String>() to emptyList())
             }
             // no coordinates from the model: find the spot with OpenStreetMap's free address search
-            val located = a.add.filter { it.title.isNotBlank() }.map { e -> if (e.lat != null && e.lng != null) e else geocode(e) }
+            val located = a.add.filter { it.title.isNotBlank() }.map { e -> if (e.lat != null && e.lng != null) e else geocode(e) }  // one at a time: OpenStreetMap asks for that
             val clean = located.filter { it.lat != null && it.lng != null }
                 .map { it.copy(category = if (it.category in CATEGORIES) it.category else "other", `when` = null, added = today().toString()) }
             val lost = located.size - clean.size
             val reply = a.reply + if (lost > 0) "\n(" + tr("$lost couldn't be placed on the map — tell me the address and I'll add it.", "$lost לא הצלחתי למקם על המפה — כתבו לי את הכתובת ואוסיף.") + ")" else ""
-            // dead links: ask once more for the venue's own booking site; if still dead, leave the link out
-            val dead = clean.mapNotNull { it.url }.filter { !opens(it) }
-            if (dead.isNotEmpty() && !fixing) {
-                val again = history + ChatMsg(false, text) + ChatMsg(true, "These links don't open (page not found): " + dead.joinToString(" ") +
-                    ". Search the web for the official site where people book or reserve (the venue's own website or its ticket page) and answer again with the full JSON, same events.")
-                return@withContext ask(key, again, events, fixing = true)
-            }
+            // dead links are left out (no second AI call: answers come right away)
+            val dead = coroutineScope { clean.mapNotNull { it.url }.distinct().map { u -> async { u to opens(u) } }.awaitAll() }.filter { !it.second }.map { it.first }
             val final = clean.map { if (it.url != null && it.url in dead) it.copy(url = null) else it }
             return@withContext Triple(reply, final, a.remove to a.options)
         }
@@ -156,7 +163,7 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
     /** does the link open? (404 / 410 / no such site = no; a site that blocks robots counts as yes) */
     private fun opens(url: String): Boolean = runCatching {
         val h = URL(url).openConnection() as HttpURLConnection
-        h.instanceFollowRedirects = true; h.connectTimeout = 8000; h.readTimeout = 8000
+        h.instanceFollowRedirects = true; h.connectTimeout = 5000; h.readTimeout = 5000
         h.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) whats-next-app")
         try { h.responseCode !in listOf(404, 410) } finally { h.disconnect() }
     }.getOrDefault(false)

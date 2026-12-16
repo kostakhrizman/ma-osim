@@ -261,8 +261,14 @@ fun ChatPanel(st: AppState, onShow: (Event) -> Unit) {
                 val (reply, add, more) = Gemini.ask(st.gemini, st.chat, st.events)
                 val (remove, options) = more
                 if (add.isNotEmpty() || remove.isNotEmpty()) {
-                    st.events = RepoEvents.apply(st.key, add, remove).filter { it.lat != null && it.lng != null }
-                    EventsRepo.store(ctx, st.events)
+                    // show it on the map right away; saving to the site goes on in the background
+                    val ids = add.map { it.id }.toSet() + remove
+                    st.events = st.events.filter { it.id !in ids } + add
+                    scope.launch {
+                        runCatching { RepoEvents.apply(st.key, add, remove) }
+                            .onSuccess { l -> st.events = l.filter { it.lat != null && it.lng != null }; EventsRepo.store(ctx, l) }
+                            .onFailure { toast(ctx, tr("Not saved to the site: ", "לא נשמר באתר: ") + (it.message ?: "")) }
+                    }
                 }
                 ChatMsg(false, reply, cards = add, options = options)
             }.onSuccess { st.chat = st.chat + it; ChatStore.save(ctx, st.chat) }
