@@ -173,6 +173,12 @@ fun SettingsPanel(st: AppState, onRefresh: () -> Unit) {
             modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).clickable { openUrl(ctx, "https://aistudio.google.com/apikey") }.padding(4.dp))
         KeyField(if (st.gemini.isBlank()) "AIza…" else "••••••••") { st.gemini = it; st.prefs.gemini = it; toast(ctx, tr("Gemini key saved", "מפתח Gemini נשמר")) }
 
+        Section(tr("Google Maps key (finds places fast)", "מפתח Google Maps (מוצא מקומות מהר)"))
+        Text(if (st.maps.isBlank()) tr("Optional. From Google Cloud → Credentials. It stays on this phone.", "לא חובה. מ-Google Cloud ← Credentials. נשמר רק בטלפון הזה.") else tr("Saved on this phone. Paste a new one to replace it.", "שמור בטלפון. הדביקו חדש כדי להחליף."), color = Ui.muted, fontSize = 13.sp)
+        Text(tr("Open Credentials ↗", "פתיחת Credentials ↗"), color = Ui.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+            modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).clickable { openUrl(ctx, "https://console.cloud.google.com/apis/credentials") }.padding(4.dp))
+        KeyField(if (st.maps.isBlank()) "AIza…" else "••••••••") { st.maps = it; st.prefs.maps = it; toast(ctx, tr("Maps key saved", "מפתח Maps נשמר")) }
+
         Section(tr("GitHub key", "מפתח GitHub"))
         Text(if (st.key.isBlank()) tr("Needed for the + chat. It stays on this phone.", "נדרש לצ'אט של +. נשמר רק בטלפון הזה.") else tr("Saved on this phone. Paste a new one to replace it.", "שמור בטלפון. הדביקו חדש כדי להחליף."),
             color = Ui.muted, fontSize = 13.sp)
@@ -261,7 +267,7 @@ fun ChatPanel(st: AppState, onShow: (Event) -> Unit) {
         st.thinking = true; error = ""
         scope.launch {
             runCatching {
-                val (reply, add, more) = Gemini.ask(st.gemini, st.chat, st.events)
+                val (reply, add, more) = Gemini.ask(st.gemini, st.chat, st.events, mapsKey = st.maps)
                 val (remove, options) = more
                 if (add.isNotEmpty() || remove.isNotEmpty()) {
                     // show it on the map right away; saving to the site goes on in the background

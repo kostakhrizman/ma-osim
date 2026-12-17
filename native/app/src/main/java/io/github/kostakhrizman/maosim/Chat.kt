@@ -100,7 +100,7 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
 """.trim()
 
     /** One turn: the conversation so far (last messages) + the new text -> the answer. */
-    suspend fun ask(key: String, history: List<ChatMsg>, events: List<Event>, fixing: Boolean = false): Triple<String, List<Event>, Pair<List<String>, List<String>>> = withContext(Dispatchers.IO) {
+    suspend fun ask(key: String, history: List<ChatMsg>, events: List<Event>, fixing: Boolean = false, mapsKey: String = ""): Triple<String, List<Event>, Pair<List<String>, List<String>>> = withContext(Dispatchers.IO) {
         val lastMe = history.lastOrNull { it.me }
         val postText = lastMe?.let { social(it.text) } ?: ""
         val picture = lastMe?.img?.let { p -> runCatching { android.util.Base64.encodeToString(File(p).readBytes(), android.util.Base64.NO_WRAP) }.getOrNull() }
@@ -151,7 +151,7 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
                     ?: tr("Sorry, the answer came back broken. Please send it again.", "סליחה, התשובה הגיעה שבורה. שלחו שוב בבקשה."), emptyList(), emptyList<String>() to emptyList())
             }
             // every place is looked up on Google Maps (all at once): exact spot, website, phone, opening hours
-            val found = coroutineScope { a.add.filter { it.title.isNotBlank() }.map { e -> async { onMaps(key, e) } }.awaitAll() }
+            val found = coroutineScope { a.add.filter { it.title.isNotBlank() }.map { e -> async { onMaps(mapsKey.ifBlank { key }, e) } }.awaitAll() }
             if (!search && !linked && found.any { it == null }) continue   // not on Google Maps: ask again, this time with web search
             val withMaps = a.add.filter { it.title.isNotBlank() }.zip(found).map { (e, f) -> f ?: (if (search || linked) e else e.copy(lat = null, lng = null)) }
             // still no coordinates: OpenStreetMap's free address search, one at a time (it asks for that)

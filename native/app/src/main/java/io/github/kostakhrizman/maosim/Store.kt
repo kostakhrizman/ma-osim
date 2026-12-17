@@ -34,6 +34,8 @@ class Prefs(c: Context) {
         set(v) = p.edit().putString("pin", v).apply()
     var key: String get() = p.getString("key", "")!!; set(v) = p.edit().putString("key", v).apply()
     var gemini: String get() = p.getString("gemini", "")!!; set(v) = p.edit().putString("gemini", v).apply()
+    /** Google Maps Platform key (Places API), when it's not the Gemini key's project */
+    var maps: String get() = p.getString("maps", "")!!; set(v) = p.edit().putString("maps", v).apply()
     var issue: Int get() = p.getInt("issue", 0); set(v) = p.edit().putInt("issue", v).apply()
 }
 

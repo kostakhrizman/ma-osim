@@ -105,6 +105,7 @@ class AppState(val prefs: Prefs, initialEvents: List<Event>) {
     var pin by mutableStateOf(prefs.pin)
     var key by mutableStateOf(prefs.key)
     var gemini by mutableStateOf(prefs.gemini)
+    var maps by mutableStateOf(prefs.maps)
     var chat by mutableStateOf<List<ChatMsg>>(emptyList())
     var thinking by mutableStateOf(false)
     var panel by mutableStateOf<String?>(null)   // "detail" | "settings" | "chat" | "menu"
