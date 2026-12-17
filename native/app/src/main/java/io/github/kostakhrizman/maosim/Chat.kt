@@ -102,6 +102,8 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
     /** One turn: the conversation so far (last messages) + the new text -> the answer. */
     suspend fun ask(key: String, history: List<ChatMsg>, events: List<Event>, fixing: Boolean = false, mapsKey: String = ""): Triple<String, List<Event>, Pair<List<String>, List<String>>> = withContext(Dispatchers.IO) {
         val lastMe = history.lastOrNull { it.me }
+        // just a place's name ("קימיקו חיפה"): straight to Google Maps, like typing it there. No AI, about a second.
+        if (!fixing && lastMe != null) quick(lastMe, history, events, mapsKey.ifBlank { key })?.let { return@withContext it }
         val postText = lastMe?.let { social(it.text) } ?: ""
         val picture = lastMe?.img?.let { p -> runCatching { android.util.Base64.encodeToString(File(p).readBytes(), android.util.Base64.NO_WRAP) }.getOrNull() }
         fun body(model: String, search: Boolean) = buildJsonObject {
@@ -201,6 +203,67 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
             url = str(p["websiteUri"]) ?: e.url,
             phone = str(p["nationalPhoneNumber"]) ?: e.phone,
             time = if (e.start == null && !e.weekly && hours != null) hours else e.time)
+    }
+
+    private val NOT_A_NAME = Regex("(?i)https?://|[?؟]|\\d{1,2}[./]\\d{1,2}|\\b(delete|remove|change|update|yes|no|ok|why|how|every|when|tomorrow|today)\\b|מחק|הסר|תוריד|תשנה|שנה את|תעדכן|עדכן|למה|איך|תודה|^כן|^לא|^אוקי|מחר|היום|כל יום|ביום|שבוע|בשעה|אירוע|הופעה|פסטיבל|סדנה|סדנת")
+
+    /** A message that is only a place's name (+ city): Google Maps' place search directly, both languages at once. */
+    private suspend fun quick(m: ChatMsg, history: List<ChatMsg>, events: List<Event>, key: String): Triple<String, List<Event>, Pair<List<String>, List<String>>>? {
+        val q = m.text.trim()
+        if (m.img != null || q.length < 3 || q.length > 50 || q.split(Regex("\\s+")).size > 6 || NOT_A_NAME.containsMatchIn(q)) return null
+        if (history.lastOrNull { !it.me }?.options?.isNotEmpty() == true) return null   // answering the AI's question
+        val (he, en) = coroutineScope { listOf("he", "en").map { l -> async { searchPlace(key, q, l) } }.awaitAll() }
+        val p = he ?: return null
+        val loc = p["location"] as? JsonObject ?: return null
+        val lat = str(loc["latitude"])?.toDoubleOrNull() ?: return null
+        val lng = str(loc["longitude"])?.toDoubleOrNull() ?: return null
+        fun name(o: JsonObject?) = (o?.get("displayName") as? JsonObject)?.let { str(it["text"]) }
+        val nameHe = name(p) ?: return null
+        val nameEn = name(en) ?: nameHe
+        val types = (p["types"] as? JsonArray)?.mapNotNull { str(it) }.orEmpty()
+        val hours = (p["regularOpeningHours"] as? JsonObject)?.get("weekdayDescriptions")?.let { runCatching { it.jsonArray.mapNotNull { d -> str(d) } }.getOrNull() }
+            ?.takeIf { it.isNotEmpty() }?.joinToString("; ")
+        val addr = str(p["shortFormattedAddress"])
+        val cityEn = str(en?.get("shortFormattedAddress"))?.substringAfterLast(",")?.trim()
+        val about = (p["editorialSummary"] as? JsonObject)?.let { str(it["text"]) } ?: (en?.get("editorialSummary") as? JsonObject)?.let { str(it["text"]) }
+        // the same spot already on the map: update it instead of adding a second pin
+        val same = events.firstOrNull { it.lat != null && it.lng != null && Math.abs(it.lat - lat) < 0.0008 && Math.abs(it.lng - lng) < 0.0008 }
+        val id = same?.id ?: (nameEn.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "place" } +
+            (cityEn?.lowercase()?.replace(Regex("[^a-z0-9]+"), "-")?.trim('-')?.let { "-$it" } ?: ""))
+        val e = Event(id = id, kind = "place", category = category(types), title = nameEn, titleHe = nameHe,
+            time = hours, venue = addr, city = cityEn, phone = str(p["nationalPhoneNumber"]), url = str(p["websiteUri"]),
+            description = about, lat = lat, lng = lng, added = today().toString())
+        val reply = if (same != null) tr("Updated from Google Maps: ", "עודכן מגוגל מפות: ") + nameHe
+                    else tr("Added from Google Maps: ", "נוסף מגוגל מפות: ") + nameHe + (addr?.let { " · $it" } ?: "")
+        return Triple(reply, listOf(e), emptyList<String>() to emptyList())
+    }
+
+    private fun searchPlace(key: String, q: String, lang: String): JsonObject? {
+        val body = buildJsonObject {
+            put("textQuery", q); put("languageCode", lang); put("regionCode", "IL"); put("maxResultCount", 1)
+            putJsonObject("locationRestriction") { putJsonObject("rectangle") {
+                putJsonObject("low") { put("latitude", 29.45); put("longitude", 34.2) }
+                putJsonObject("high") { put("latitude", 33.45); put("longitude", 35.95) }
+            } }
+        }.toString()
+        val r = runCatching { http("https://places.googleapis.com/v1/places:searchText", "POST", body,
+            mapOf("X-Goog-Api-Key" to key, "X-Goog-FieldMask" to "$PLACE_FIELDS,places.types,places.editorialSummary"), readTimeout = 8000) }.getOrNull() ?: return null
+        android.util.Log.i("WhatsNext", "quick places '$q' $lang -> ${r.code} ${if (r.code != 200) errMessage(r.body).take(200) else ""}")
+        if (r.code != 200) return null
+        return runCatching { json.parseToJsonElement(r.body).jsonObject["places"]?.jsonArray?.firstOrNull()?.jsonObject }.getOrNull()
+    }
+
+    private fun category(t: List<String>): String = when {
+        t.any { it in setOf("bar", "night_club", "pub", "wine_bar", "cocktail_bar") } -> "nightlife"
+        t.any { it.contains("restaurant") || it in setOf("cafe", "coffee_shop", "bakery", "food", "meal_takeaway", "ice_cream_shop", "dessert_shop", "winery", "brewery", "market") } -> "food"
+        t.any { it in setOf("museum", "art_gallery", "cultural_center", "historical_landmark") } -> "art"
+        t.any { it in setOf("performing_arts_theater", "comedy_club") } -> "theater"
+        t.any { it in setOf("concert_hall", "live_music_venue", "amphitheatre") } -> "music"
+        t.any { it in setOf("amusement_park", "zoo", "aquarium", "playground", "water_park", "amusement_center") } -> "family"
+        t.any { it in setOf("stadium", "sports_complex", "gym", "swimming_pool", "ski_resort", "golf_course") } -> "sport"
+        t.any { it in setOf("park", "hiking_area", "national_park", "natural_feature", "beach", "garden", "botanical_garden", "nature_reserve", "observation_deck") } -> "nature"
+        t.any { it in setOf("tourist_attraction", "visitor_center", "tour_agency") } -> "tour"
+        else -> "other"
     }
 
     /** Instagram / TikTok pages can't be read without a login: get the post's text another way.
