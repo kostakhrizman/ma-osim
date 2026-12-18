@@ -205,6 +205,15 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
             time = if (e.start == null && !e.weekly && hours != null) hours else e.time)
     }
 
+    /** the link without tracking junk (fbclid, utm_…, WhatsApp's sfnsn…) */
+    private fun clean(u: String): String = runCatching {
+        val q = u.substringAfter('?', "")
+        if (q.isEmpty()) return u
+        val keep = q.split('&').filter { kv -> val k = kv.substringBefore('=').lowercase()
+            !(k == "fbclid" || k == "gclid" || k == "igsh" || k == "igshid" || k == "sfnsn" || k == "mibextid" || k == "si" || k.startsWith("utm_") || k == "_r" || k == "is_from_webapp" || k == "sender_device") }
+        u.substringBefore('?') + if (keep.isEmpty()) "" else "?" + keep.joinToString("&")
+    }.getOrDefault(u)
+
     private val NOT_A_NAME = Regex("(?i)https?://|[?؟]|\\d{1,2}[./]\\d{1,2}|\\b(delete|remove|change|update|yes|no|ok|why|how|every|when|tomorrow|today)\\b|מחק|הסר|תוריד|תשנה|שנה את|תעדכן|עדכן|למה|איך|תודה|^כן|^לא|^אוקי|מחר|היום|כל יום|ביום|שבוע|בשעה|אירוע|הופעה|פסטיבל|סדנה|סדנת")
 
     /** A message that is only a place's name (+ city): Google Maps' place search directly, both languages at once. */
@@ -270,8 +279,18 @@ ${events.joinToString("\n") { "${it.id} | ${it.title} | ${it.start ?: "place"} |
      *  TikTok: its public oEmbed gives the caption. Instagram: the page's preview text, when it has one. */
     private fun social(text: String): String {
         val out = StringBuilder()
-        Regex("https?://\\S+").findAll(text).map { it.value.trimEnd(')', '.', ',') }.take(3).forEach { u ->
+        Regex("https?://\\S+").findAll(text).map { clean(it.value.trimEnd(')', '.', ',')) }.take(3).forEach { u ->
             val host = runCatching { URL(u).host.lowercase() }.getOrDefault("")
+            if (!host.endsWith("tiktok.com") && !host.endsWith("instagram.com")) {
+                // a page that is built in the browser (eventer, many ticket sites) is empty to the AI: find it with Google search
+                val r = runCatching { http(u, readTimeout = 8000) }.getOrNull()
+                val title = r?.takeIf { it.code == 200 }?.body?.let { b ->
+                    Regex("<meta[^>]+property=\"og:title\"[^>]+content=\"([^\"]*)\"").find(b)?.groupValues?.get(1)
+                        ?: Regex("<title[^>]*>([^<]*)</title>").find(b)?.groupValues?.get(1) }?.trim().orEmpty()
+                out.append(if (title.isNotEmpty() && !title.contains("{{")) " [link: $u]"
+                    else " [link: $u. This page needs a login or a browser to show its content, so reading it gives nothing. Find this event with Google search: search for the link, and for its site name with the code in the link. If you still can't find it, don't guess: say so.]")
+                return@forEach
+            }
             if (host.endsWith("tiktok.com")) runCatching {
                 val r = http("https://www.tiktok.com/oembed?url=" + java.net.URLEncoder.encode(u, "UTF-8"), readTimeout = 8000)
                 if (r.code == 200) {
